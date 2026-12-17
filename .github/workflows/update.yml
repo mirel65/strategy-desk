@@ -4,6 +4,7 @@ name: Update prices and publish
 on:
   schedule:
     - cron: "41 22 * * 1-5"   # 22:41 UTC: after the US close all year (17:41 or 18:41 New York)
+    - cron: "17 1 * * 2-6"    # 01:17 UTC: backup run, in case GitHub delays or skips the first one
   workflow_dispatch:           # "Run workflow" button
   push:
     branches: [main]
