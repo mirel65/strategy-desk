@@ -7,6 +7,7 @@ on:
   workflow_dispatch:           # "Run workflow" button
   push:
     branches: [main]
+    paths-ignore: ["data/prices.json"]
 
 permissions:
   contents: write
@@ -26,10 +27,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Download the latest closes
-        if: github.event_name != 'push'
         run: python3 update_prices.py data/prices.json
       - name: Save them in the repository
-        if: github.event_name != 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
