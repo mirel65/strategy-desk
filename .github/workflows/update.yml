@@ -1,0 +1,52 @@
+# Refreshes the closing prices every US trading evening and publishes the page.
+name: Update prices and publish
+
+on:
+  schedule:
+    - cron: "41 22 * * 1-5"   # 22:41 UTC: after the US close all year (17:41 or 18:41 New York)
+  workflow_dispatch:           # "Run workflow" button
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download the latest closes
+        if: github.event_name != 'push'
+        run: python3 update_prices.py data/prices.json
+      - name: Save them in the repository
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/prices.json
+          if git diff --cached --quiet; then echo "No new closes"; exit 0; fi
+          git commit -m "Prices to $(python3 -c 'import json; print(json.load(open("data/prices.json"))[0]["asof"])')"
+          git push
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

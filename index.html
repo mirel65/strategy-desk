@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strategy Desk</title>
+<meta name="description" content="What the rule holds after the latest US close, and what to do by hand. Updated every US trading evening.">
+<meta property="og:title" content="Strategy Desk">
+<meta property="og:description" content="What the rule holds today, and what to do by hand. Updated every US trading evening.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mirel65.github.io/strategy-desk/">
+<meta property="og:image" content="https://mirel65.github.io/strategy-desk/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="theme-color" content="#111418">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Strategy Desk">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#111418,#eef1f4);--ink2:light-dark(#3f4651,#c3c9d1);--muted:light-dark(#5f6673,#9aa3ae);--line:light-dark(#e2e5e9,#2a3038);--soft:light-dark(#f4f5f7,#181c22);--band:light-dark(#111418,#1a1f26);--tile:light-dark(#1d2229,#242a33);--green:light-dark(#1d7a32,#5cc27c);--red:light-dark(#c62828,#f07a7a);--amber:light-dark(#a8530b,#f0b45a);--blue:light-dark(#1f5f99,#8ab8f0);--tqqq:#1f3a93;--qqq:#5b8def;--tlt:#2e9e6a;--sgov:#9aa3ae;--num:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans","Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px))}
+h1,h2,h3{margin:0;letter-spacing:-.01em}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:14px 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header svg{flex:none;border-radius:7px}
+header b{font-size:17px}
+#asof{margin-left:auto;font-size:13.5px;color:var(--muted)}
+</style>
+<div class="wrap">
+  <header>
+    <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111418"/><path d="M10 54 L56 31" stroke="#8c96a4" stroke-width="3" stroke-dasharray="7 6"/><path d="M11 41 L21 32 L28 37 L38 22 L44 26 L52 16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="52" cy="16" r="5.5" fill="#f08c28"/></svg>
+    <b>Strategy Desk</b>
+    <span id="asof">Loading prices…</span>
+  </header>
+</div>
+
+<style>
+.hero{padding:10px 0 18px}
+.hero .lab{font-size:14px;font-weight:600;color:var(--muted)}
+#hold{font-size:clamp(30px,8vw,48px);font-weight:700;line-height:1.05;margin:6px 0 12px;letter-spacing:-.02em}
+.bar{display:flex;height:34px;border-radius:9px;overflow:hidden;background:var(--soft)}
+.bar span{height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 10px;font-size:14.5px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{font-size:14px;font-weight:600;padding:4px 11px;border-radius:999px;background:var(--soft);color:var(--ink2)}
+.chip.in{color:var(--green)}.chip.out{color:var(--red)}.chip.half{color:var(--amber)}
+#warn{margin:12px 0 0;padding:10px 13px;border-radius:10px;background:var(--soft);font-size:15px}
+</style>
+<div class="wrap">
+  <section class="hero" aria-label="What the rule holds">
+    <div class="lab">The rule holds</div>
+    <div id="hold">…</div>
+    <div class="bar" id="bar" role="img" aria-label=""></div>
+    <div class="legend" id="legend"></div>
+    <div class="chips" id="chips"></div>
+    <p id="warn" hidden></p>
+  </section>
+</div>
+
+<style>
+.band{background:var(--band);color:#fff;padding:22px 0 24px}
+.band h2{font-size:clamp(26px,6vw,34px);color:#fff}
+.band .sub{color:#b9c0ca;margin:4px 0 14px;font-size:15.5px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.tile{background:var(--tile);border-radius:13px;padding:14px 15px;display:flex;flex-direction:column;gap:7px}
+.tile .k{font-size:13.5px;font-weight:600;color:#9aa3ae}
+.tile .big{font-size:20px;font-weight:700;line-height:1.25}
+.tile p{margin:0;color:#d7dce2;font-size:15.5px}
+.tile b{color:#fff}
+.tile ul{margin:0;padding-left:18px;color:#d7dce2;font-size:15.5px}
+.tile li{margin:3px 0}
+.tag{align-self:flex-start;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:#2f3640;color:#fff}
+.tag.ok{background:#1f4d2e;color:#9be3b1}.tag.act{background:#5a3512;color:#ffd19a}.tag.warn{background:#4d3d14;color:#ffe08a}.tag.never{background:#4d1f1f;color:#ffb3b3}
+.amt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#d7dce2;font-size:15.5px}
+.amt input{width:120px;min-height:44px;font-size:16px;background:#111418;border:1px solid #4a525d;color:#fff;border-radius:9px;padding:6px 10px;font-family:var(--num);text-align:right}
+#split{font-family:var(--num);font-weight:600;color:#fff}
+.band a{color:#fff}
+</style>
+<section class="band" aria-label="What to do by hand">
+  <div class="wrap">
+    <h2>What to do by hand</h2>
+    <p class="sub">If you follow the rule yourself, this is the whole job.</p>
+    <div class="tiles">
+      <div class="tile" id="tToday"><span class="tag">Today</span><div class="big">…</div></div>
+      <div class="tile">
+        <span class="tag ok">Every month</span>
+        <div class="big">Yes: put money in every month</div>
+        <p>Same day each month, as soon as you're paid. Don't wait for dips: in the tests, investing as the money arrived beat saving up for dips, buying quarterly or yearly.</p>
+        <div class="amt"><label for="monthAmt">My monthly amount $</label><input id="monthAmt" inputmode="decimal" placeholder="200" autocomplete="off"></div>
+        <p>Buy it as: <span id="split">…</span></p>
+      </div>
+      <div class="tile">
+        <span class="tag">When the rule switches</span>
+        <p><b>Trade at the next US session</b> (open <span class="hours">…</span>). Change your holdings to the new split shown at the top; <a href="#acct">Your account</a> gives the amounts.</p>
+        <p>"Bear Exit can now sell" is a warning only: no trade.</p>
+        <p>This page updates every US trading evening. Switches come about once or twice a year on average.</p>
+      </div>
+      <div class="tile">
+        <span class="tag never">Never</span>
+        <ul>
+          <li><b>Sell in a fall</b> because it feels scary. The rule decides when to sell.</li>
+          <li><b>Add leverage.</b> Keep it at <b>x1</b>, with no stop-loss and no take-profit.</li>
+          <li><b>Invest money you'll need</b> in the next 10 years.</li>
+          <li><b>Trade on a hunch</b> during the day. Signals only count at the close.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.sec{padding:26px 0 4px}
+.sec h2{font-size:24px;margin-bottom:12px}
+.sigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.sig{border:1px solid var(--line);border-radius:13px;padding:14px 15px;display:flex;flex-direction:column;gap:8px}
+.sig .hd{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.sig h3{font-size:17px}
+.sig .wh{font-size:13.5px;color:var(--muted)}
+.pill{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);white-space:nowrap}
+.pill.g{color:var(--green)}.pill.r{color:var(--red)}.pill.a{color:var(--amber)}.pill.b{color:var(--blue)}
+dl{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin:0;font-size:15px}
+dt{color:var(--ink2)}dd{margin:0;text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}
+dd small{color:var(--muted);font-size:13px;margin-left:4px}
+.nx{margin:0;background:var(--soft);border-radius:9px;padding:9px 11px;font-size:15px}
+</style>
+<section class="sec" aria-label="Signals">
+  <div class="wrap">
+    <h2>How close each signal is to switching</h2>
+    <div class="sigs" id="sigs"></div>
+  </div>
+</section>
+
+<style>
+#acct table{width:100%;border-collapse:collapse}
+#acct th,#acct td{padding:7px 6px;border-bottom:1px solid var(--line);font-size:15px;text-align:right}
+#acct th{font-size:13.5px;color:var(--muted);font-weight:600}
+#acct th:first-child,#acct td:first-child{text-align:left}
+#acct input{width:100%;max-width:112px;min-height:44px;font-size:16px;text-align:right;border:1px solid var(--line);border-radius:9px;padding:6px 9px;background:var(--bg);font-family:var(--num)}
+#acct td{font-family:var(--num);font-variant-numeric:tabular-nums}
+#acct td:first-child{font-family:inherit;font-weight:600}
+.buy{color:var(--green);font-weight:600}.sell{color:var(--red);font-weight:600}.mut{color:var(--muted)}
+.note{color:var(--muted);font-size:14px;margin:8px 0 0}
+</style>
+<section class="sec" id="acct" aria-label="Your account">
+  <div class="wrap">
+    <h2>Your account</h2>
+    <p style="margin:0 0 6px">Type what you hold now, in dollars. You get the rule's split and the trades to reach it. Between switches the rule lets the split drift, so you only need this at a switch.</p>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Fund</th><th>You hold</th><th>Rule</th><th>Trade</th></tr></thead>
+        <tbody id="acctBody"></tbody>
+        <tfoot><tr><td>Total</td><td id="accTot">—</td><td id="accTot2">—</td><td></td></tr></tfoot>
+      </table>
+    </div>
+    <p class="note">Amounts stay on this phone. Trades under $25 are left out.</p>
+  </div>
+</section>
+
+<style>
+#chart{width:100%;height:150px;display:block}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:2px 12px}
+.hist .dt{font-size:14px;color:var(--muted);white-space:nowrap}
+.hist .ex{font-family:var(--num);font-size:14px;text-align:right;white-space:nowrap}
+.hist .wy{grid-column:1/-1;font-size:15px}
+.kd{font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--soft);margin-right:6px}
+.kd.sell,.kd.rest{color:var(--red)}.kd.buy{color:var(--green)}.kd.steady,.kd.brake{color:var(--blue)}
+.btn{min-height:44px;border:2px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 16px;font-weight:600;cursor:pointer;margin-top:10px}
+</style>
+<section class="sec" aria-label="History">
+  <div class="wrap">
+    <h2>The rule since 1999</h2>
+    <p style="margin:0 0 6px;color:var(--ink2)">Nasdaq exposure the rule held: 3× is all TQQQ, 0 is all Treasuries.</p>
+    <svg id="chart" role="img" aria-label="Exposure held by the rule since 1999"></svg>
+    <ul class="hist" id="hist"></ul>
+    <button class="btn" id="more" type="button">Show all</button>
+  </div>
+</section>
+
+<style>
+details{border:1px solid var(--line);border-radius:13px;margin-top:4px}
+summary{cursor:pointer;padding:14px 16px;font-weight:700;font-size:17px;min-height:44px}
+.gb{padding:0 16px 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 26px}
+.gb h3{font-size:16px;margin:12px 0 4px}
+.gb ul,.gb ol{margin:0;padding-left:20px;font-size:15.5px}
+.gb li{margin:4px 0}
+.gb .one{grid-column:1/-1;background:var(--soft);border-radius:10px;padding:10px 13px;margin:12px 0 0}
+footer{color:var(--muted);font-size:13.5px;padding:22px 0 40px}
+</style>
+<section class="sec" id="guide" aria-label="Beginner's guide">
+  <div class="wrap">
+    <details id="gd">
+      <summary>New to investing? The beginner's guide (5 minutes)</summary>
+      <div class="gb">
+        <div><h3>What the four funds are</h3><ul>
+          <li><b>TQQQ</b> moves three times the Nasdaq-100's move each day, up and down. It is where the growth comes from, and the risk.</li>
+          <li><b>QQQ</b> is the Nasdaq-100 itself: the 100 biggest non-financial companies on the Nasdaq.</li>
+          <li><b>TLT</b> holds long-term US government bonds, used only when the rule is out of the market and bonds are rising.</li>
+          <li><b>SGOV</b> holds very short US Treasury bills. It behaves like cash that earns interest.</li></ul></div>
+        <div><h3>Before you put in a single euro</h3><ul>
+          <li>Keep an <b>emergency fund</b> of at least 6 months of living costs in a savings account, outside the broker.</li>
+          <li>Only invest money you won't need for <b>10 years or more</b>.</li>
+          <li>Pick an amount you could watch <b>fall by three quarters without selling</b>. In tests since 1972 the rule's worst fall was close to 80%. Without the rule, a 3× Nasdaq fund held through the 2000–2002 crash lost more than 95%.</li></ul></div>
+        <div><h3>Getting started</h3><ol>
+          <li>Open a broker account that offers TQQQ, QQQ, TLT and SGOV (for example eToro). Many European brokers don't offer TQQQ; don't swap in another fund without checking it behaves the same.</li>
+          <li>Starting with savings? In the tests, putting a lump sum in at once did best. Spreading it over 2–3 months cost very little, if that's easier on the nerves.</li>
+          <li>Buy the split shown under <b>The rule holds</b>, then set a monthly transfer for the same day each month.</li></ol></div>
+        <div><h3>Placing a trade on eToro</h3><ol>
+          <li>Search the ticker (for example TQQQ), press <b>Trade</b>, choose <b>Buy</b> and type the dollar amount.</li>
+          <li>Leverage <b>x1</b>. Leave stop-loss and take-profit off.</li>
+          <li>Trade while the US market is open: <b class="hours">…</b>.</li>
+          <li>To sell, open the position and close it, or close part of it for a partial sale.</li></ol></div>
+        <div><h3>Costs and taxes</h3><ul>
+          <li>Each fund has a small yearly fee built into its price; TQQQ's is the highest, under 1% a year.</li>
+          <li>Changing euros into dollars costs a conversion fee. Check your broker's rate.</li>
+          <li>Gains are taxed when you sell. The rule trades rarely, which keeps taxes down. Keep every yearly statement for your tax return; the rules differ by country.</li></ul></div>
+        <div><h3>What to expect</h3><ul>
+          <li>Long flat or losing stretches are normal. Some years it trails the market, for example while the S&amp;P is far above its trend line and the Steady half sits at 2×.</li>
+          <li>It is built for decades. Judge it over 10 years or more, not months.</li>
+          <li>It was tested on history back to 1972. History is a guide, not a promise.</li></ul></div>
+        <p class="one">The routine in one line: <b>put money in every month at the split shown, trade only when the rule switches, and otherwise leave it alone.</b></p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <p><b>How the rule works.</b> Bear Exit sells when QQQ closes 20% or more below its highest close of the last 252 sessions and its 50-day average is at or under its 200-day; it buys back when the 50-day rises above the 200-day or on a new 252-session high. At a sell signal half is sold at the next session and the rest five sessions later if Bear Exit is still out. Money out of the market sits in TLT while TLT closes above its 200-day average, otherwise in SGOV. While in, the money is split in two halves: the Steady half steps down to 2× (half TQQQ, half QQQ) when the S&amp;P 500 is more than 20% above its 50-year trend line and goes back to 3× below the line; the Brake half moves to Treasuries when the Nasdaq Composite is more than 85% above its trend line since 1971 and comes back below +75%. Nothing is rebalanced between switches.</p>
+    <p>This page shows what one person's rule would hold. It is not investment advice and it never trades. Leveraged funds such as TQQQ can lose most of their value; a 3× Nasdaq fund fell about 80% in 2022. Prices: Yahoo Finance daily closes, refreshed automatically every US trading evening. Tip: add this page to your home screen to open it like an app.</p>
+  </footer>
+</div>
+
+<script src="engine.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL = {TQQQ:'var(--tqqq)', QQQ:'var(--qqq)', TLT:'var(--tlt)', SGOV:'var(--sgov)'};
+const FUNDS = ['TQQQ','QQQ','TLT','SGOV','Cash'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const N = (x, d=2) => Number(x).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d});
+const P = (x, d=1) => (x > 0 ? '+' : '') + (x*100).toFixed(d).replace('-', '−') + '%';
+const X = x => (Math.round(x*100)/100) + '×';
+const day = (s, yr=true, w=true) => { if (!s) return '—'; const t = new Date(s + 'T12:00:00Z'); return (w ? WD[t.getUTCDay()] + ' ' : '') + t.getUTCDate() + ' ' + MON[t.getUTCMonth()] + (yr ? ' ' + t.getUTCFullYear() : ''); };
+const since = s => day(s, true, false);
+const store = { get(k){ try { return JSON.parse(localStorage.getItem('sdm.' + k)); } catch(e){ return null; } }, set(k, v){ try { localStorage.setItem('sdm.' + k, JSON.stringify(v)); } catch(e){} } };
+const num = v => { const x = parseFloat(String(v || '').replace(/[, $]/g, '')); return isFinite(x) && x > 0 ? x : 0; };
+
+// 09:30 New York on a session date, as a Date (the viewer's own clock shows it in their zone)
+function nyAt(isoDate, hh, mm){
+  const [y, m, d] = isoDate.split('-').map(Number);
+  let t = Date.UTC(y, m - 1, d, hh + 5, mm);
+  for (let k = 0; k < 2; k++) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', hourCycle:'h23', year:'numeric', month:'numeric', day:'numeric', hour:'numeric', minute:'numeric'}).formatToParts(t).map(x => [x.type, x.value]));
+    const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+    t += Date.UTC(y, m - 1, d, hh, mm) - shown;
+  }
+  return new Date(t);
+}
+const hm = d => d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+let R = null, META = null, all = false;
+
+function mix(t){ const m = {TQQQ:t.tqqq, QQQ:t.qqq, TLT:0, SGOV:0}; if (t.tsy > 0) m[t.leg] = t.tsy; return m; }
+
+function renderTop(){
+  const t = R.target, m = mix(t);
+  $('#asof').textContent = 'Closes through ' + day(R.asof);
+  $('#hold').textContent = t.text;
+  $('#bar').innerHTML = Object.entries(m).filter(([,v]) => v > 0).map(([k,v]) => `<span style="width:${v*100}%;background:${COL[k]}"></span>`).join('');
+  $('#bar').setAttribute('aria-label', t.text);
+  $('#legend').innerHTML = Object.entries(m).filter(([,v]) => v > 0).map(([k,v]) => `<span><i style="background:${COL[k]}"></i>${k} ${Math.round(v*1000)/10}%</span>`).join('');
+  const st = {in:['in','Bear Exit in'], half:['half','Half sold, rest pending'], out:['out','Out of the market']}[t.status];
+  $('#chips').innerHTML = `<span class="chip ${st[0]}">${st[1]}</span><span class="chip">${X(t.lev)} Nasdaq exposure</span><span class="chip">since ${esc(since(t.since))}</span>`;
+  // stale prices: more than 4 days since the last close
+  const age = (Date.now() - new Date(R.asof + 'T21:00:00Z')) / 864e5;
+  if (age > 4) { $('#warn').hidden = false; $('#warn').textContent = `Prices may be out of date: the last close here is ${day(R.asof)}. The page refreshes every US trading evening; check back later.`; }
+}
+
+function renderBand(){
+  const t = R.target, b = R.bear;
+  const open = nyAt(R.nextTrade, 9, 30), close = nyAt(R.nextTrade, 16, 0);
+  document.querySelectorAll('.hours').forEach(e => e.textContent = `${hm(open)}–${hm(close)} your time`);
+  let tag = 'ok', big, txt;
+  if (R.today) { tag = 'act'; big = `Trade at the next session: ${day(R.nextTrade, false)}`;
+    txt = `The rule switched at the ${esc(day(R.asof, false))} close: ${esc(R.today.why[0])}. After the US market opens (${esc(hm(open))} your time), change your holdings to <b>${esc(t.text)}</b>. <a href="#acct">Your account</a> gives the exact buys and sells.`; }
+  else if (R.twoStep) { tag = 'warn'; big = 'Nothing to do yet';
+    txt = `Half was sold after the ${esc(day(R.twoStep.signal, false))} signal. If Bear Exit is still out after the ${esc(day(R.twoStep.restClose, false))} close, sell the rest on ${esc(day(R.twoStep.restTrade, false))}; this page will say so. If it turns back in first, buy back.`; }
+  else if (t.status === 'out') { big = 'Nothing to do';
+    txt = `Stay in <b>${esc(t.text)}</b>. Don't buy back by hand: the rule buys back on its own signal, and this page will show it.`; }
+  else if (b.armed) { tag = 'warn'; big = 'Nothing to do, but be ready';
+    txt = `Keep holding <b>${esc(t.text)}</b>. Bear Exit can now sell at any close: QQQ needs to close at or below <b>${N(b.sellLine)}</b> (${P(b.toSell)} from here). Don't sell before that.`; }
+  else { big = 'Nothing to do'; txt = `Keep holding <b>${esc(t.text)}</b>. Don't rebalance: the split is meant to drift between switches.`; }
+  $('#tToday').innerHTML = `<span class="tag ${tag}">Today</span><div class="big">${esc(big)}</div><p>${txt}</p>`;
+  split();
+}
+function split(){
+  const m = mix(R.target), x = num($('#monthAmt').value), amt = x || 200;
+  $('#split').innerHTML = Object.entries(m).filter(([,v]) => v > 0).map(([k,v]) => `$${N(v*amt, 0)} ${k}`).join(' + ') + (x ? '' : ' <span style="font-family:inherit;font-weight:400;color:#9aa3ae">(example for $200)</span>');
+}
+
+function renderSigs(){
+  const b = R.bear, s = R.steady, k = R.brake, g = R.leg, t = R.target;
+  const far = Math.abs(b.crossLevel / b.qqq - 1) > 0.25;
+  let bn;
+  if (b.in) {
+    bn = b.armed ? `<b>Armed:</b> a close at or below <b class="num">${N(b.sellLine)}</b> sells (${P(b.toSell)} from here).`
+      : `Sells only if both happen at a close: QQQ at or below <b class="num">${N(b.sellLine)}</b> (${P(b.toSell)}) and the 50-day at or under the 200-day.` +
+        (b.flatCross ? ` At today's level the 50-day drops under the 200-day on <b>${esc(day(b.flatCross, false))}</b>.` : '');
+    if (b.armed && !far) bn += ` A close above <span class="num">${N(b.crossLevel)}</span> lifts the 50-day back over the 200-day.`;
+  } else {
+    bn = `Buys back when the 50-day closes above the 200-day (now ${P(b.gap)}${far ? '' : `; a close above <span class="num">${N(b.crossLevel)}</span> does it`}) or on a new 252-session high (<span class="num">${N(b.high)}</span>).`;
+  }
+  const cards = [
+    ['Bear Exit', 'The gate: QQQ, in or out', t.status === 'half' ? ['a','Half sold'] : b.in ? ['g','In'] : ['r','Out'],
+      [['QQQ close', N(b.qqq)], ['1-year high', N(b.high), P(b.fromHigh)], ['Sell line (80%)', N(b.sellLine), P(b.toSell)], ['50-day vs 200-day', P(b.gap, 2)], ['In this state since', since(b.since)]], bn],
+    ['Steady half', 'S&P 500 vs its 50-year line', ['b', s.down ? '2×' : '3×'],
+      [['S&P 500 close', N(s.index)], ['50-year line', N(s.line)], ['Above the line', P(s.dev)], [`At ${s.down ? '2×' : '3×'} since`, since(s.since)]],
+      s.down ? `Back to <b>3×</b> if the S&amp;P closes below <b class="num">${N(s.level)}</b> (${P(s.toLevel)}).` : `Steps down to <b>2×</b> if the S&amp;P closes above <b class="num">${N(s.level)}</b> (${P(s.toLevel)}).`],
+    ['Brake half', 'Nasdaq Composite vs its line since 1971', k.down ? ['a','Out'] : ['b','3×'],
+      [['Composite close', N(k.index)], ['Trend line', N(k.line)], ['Above the line', P(k.dev)], [`${k.down ? 'Out' : 'In'} since`, since(k.since)]],
+      k.down ? `Back in at <b>3×</b> if the Composite closes below <b class="num">${N(k.level)}</b> (${P(k.toLevel)}).` : `Moves to Treasuries if the Composite closes above <b class="num">${N(k.level)}</b> (${P(k.toLevel)}).`],
+    ['Treasury leg', 'Where money out of the market sits', [g.leg === 'TLT' ? 'g' : '', g.leg],
+      [['TLT close', N(g.tlt)], ['TLT 200-day', N(g.s200)], ['TLT vs 200-day', P(g.gap)], ['Share of the rule now', Math.round(t.tsy*1000)/10 + '%']],
+      g.leg === 'TLT' ? 'TLT is above its 200-day average, so Treasury money would sit in <b>TLT</b>.' : 'TLT is under its 200-day average, so Treasury money would sit in <b>SGOV</b> (T-bills).'],
+  ];
+  $('#sigs').innerHTML = cards.map(([h, w, [pc, pt], rows, nx]) => `<article class="sig"><div class="hd"><div><h3>${h}</h3><div class="wh">${w}</div></div><span class="pill ${pc}">${esc(pt)}</span></div>
+    <dl>${rows.map(([a, v, sm]) => `<dt>${a}</dt><dd>${esc(v)}${sm ? `<small>${esc(sm)}</small>` : ''}</dd>`).join('')}</dl><p class="nx">${nx}</p></article>`).join('');
+}
+
+function renderAcct(){
+  if (!$('#acctBody').dataset.built) {
+    const h = store.get('holdings') || {};
+    $('#acctBody').innerHTML = FUNDS.map(f => `<tr><td>${f}</td><td><input id="h-${f}" inputmode="decimal" placeholder="0" aria-label="${f} you hold, in dollars" autocomplete="off" value="${h[f] ? esc(h[f]) : ''}"></td><td id="r-${f}"></td><td id="t-${f}"></td></tr>`).join('');
+    $('#acctBody').dataset.built = '1';
+  }
+  const m = mix(R.target), h = {}; FUNDS.forEach(f => h[f] = num($('#h-' + f).value));
+  const tot = FUNDS.reduce((a, f) => a + h[f], 0);
+  $('#accTot').textContent = $('#accTot2').textContent = tot ? '$' + N(tot, 0) : '—';
+  FUNDS.forEach(f => {
+    const want = f === 'Cash' ? 0 : (m[f] || 0) * tot, d = want - h[f];
+    $('#r-' + f).textContent = tot ? '$' + N(want, 0) : '—';
+    $('#t-' + f).innerHTML = !tot || Math.abs(d) < 25 ? '<span class="mut">—</span>' : f === 'Cash' ? `<span class="mut">invest $${N(-d,0)}</span>` : d > 0 ? `<span class="buy">buy $${N(d,0)}</span>` : `<span class="sell">sell $${N(-d,0)}</span>`;
+  });
+}
+
+function renderHist(){
+  const label = {sell:'Sell', rest:'Rest sold', buy:'Buy back', steady:'Steady', brake:'Brake', leg:'Treasury leg', other:'Change'};
+  const rows = R.switches, shown = all ? rows : rows.filter(s => s.kind !== 'leg').slice(0, 8);
+  $('#hist').innerHTML = shown.map(s => `<li><span class="dt">${esc(day(s.date))}</span><span class="ex">${X(s.fromLev)} → ${X(s.toLev)}</span><span class="wy"><span class="kd ${s.kind}">${label[s.kind] || s.kind}</span>${esc(s.why[0])}. Then: ${esc(s.to || '—')}</span></li>`).join('');
+  $('#more').textContent = all ? 'Show fewer' : `Show all ${rows.length}, with Treasury-leg changes`;
+}
+
+function drawChart(){
+  const svg = $('#chart'), W = svg.clientWidth || 340, H = 150, c = R.chart, n = c.d.length;
+  if (!n) return;
+  const L = 28, T = 8, B = 22, w = W - L - 4, h = H - T - B;
+  const x = i => L + i / (n - 1) * w, y = v => T + h - v / 3 * h;
+  let d = `M${x(0)},${y(0)}`; let prev = c.lev[0]; d += `L${x(0)},${y(prev)}`;
+  for (let i = 1; i < n; i++) { if (c.lev[i] !== prev) { d += `L${x(i)},${y(prev)}L${x(i)},${y(c.lev[i])}`; prev = c.lev[i]; } }
+  d += `L${x(n-1)},${y(prev)}L${x(n-1)},${y(0)}Z`;
+  const grid = [0,1,2,3].map(v => `<line x1="${L}" x2="${L+w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-5}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}×</text>`).join('');
+  const yrs = []; let last = '';
+  c.d.forEach((dd, i) => { const yy = SDEngine.iso(dd).slice(0, 4); if (yy !== last) { last = yy; if (+yy % 5 === 0) yrs.push([i, yy]); } });
+  const ticks = yrs.map(([i, yy]) => `<text x="${x(i)}" y="${H-5}" text-anchor="middle" font-size="11" fill="var(--muted)">${yy}</text>`).join('');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = grid + `<path d="${d}" fill="color-mix(in srgb, var(--tqqq) 28%, transparent)" stroke="var(--qqq)" stroke-width="1.2"/>` + ticks;
+}
+
+function renderAll(){ renderTop(); renderBand(); renderSigs(); renderAcct(); renderHist(); drawChart(); }
+
+async function load(){
+  const r = await fetch('data/prices.json', {cache:'no-cache'});
+  if (!r.ok) throw new Error('prices ' + r.status);
+  const reader = r.body && r.body.getReader ? r.body.getReader() : null;
+  let text;
+  if (reader) {
+    const parts = []; let got = 0;
+    for (;;) { const {done, value} = await reader.read(); if (done) break; parts.push(value); got += value.length; $('#asof').textContent = `Loading prices… ${Math.round(got/1024)} KB`; }
+    const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    text = new TextDecoder().decode(all);
+  } else text = await r.text();
+  const {S, meta} = SDEngine.decode(JSON.parse(text));
+  META = meta;
+  R = SDEngine.report(SDEngine.run(S));
+  renderAll();
+}
+
+$('#monthAmt').value = store.get('monthly') || '';
+$('#monthAmt').addEventListener('input', () => { store.set('monthly', $('#monthAmt').value); if (R) split(); });
+$('#acctBody').addEventListener('input', () => { const h = {}; FUNDS.forEach(f => h[f] = $('#h-' + f).value); store.set('holdings', h); if (R) renderAcct(); });
+$('#more').addEventListener('click', () => { all = !all; renderHist(); });
+const ro = new ResizeObserver(() => { if (R) drawChart(); }); ro.observe($('#chart'));
+load().catch(e => { $('#asof').textContent = 'Prices could not load'; $('#hold').textContent = 'Try again in a moment'; console.error(e); });
+}
+</script>
+</body>
+</html>
