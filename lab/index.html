@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trend Lab · Strategy Desk</title>
+<meta name="theme-color" content="#111418">
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: white page, one wide column — index picker, big numbers, then a full-width chart that can grow to full screen; stats sit under the chart. */
+:root{
+  color-scheme:light;
+  --bg:#ffffff; --soft:#f4f5f7; --ink:#111418; --ink-2:#3f4651; --muted:#6b7280; --line:#e2e5e9; --frame:#2b2f36;
+  --blue:#1f77b4; --red:#d62728; --green:#2ca02c; --orange:#ff7f0e; --purple:#7b3fbf; --band:#8c8c8c;
+  --green-soft:#e6f4e6; --red-soft:#fbe5e5;
+  --f-ui:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --r:12px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.live{white-space:nowrap}
+.live.on{color:var(--green);font-weight:600}
+.live.off{color:var(--muted)}
+.livebtn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:2px 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;margin-left:4px}
+.livebtn:hover{background:var(--soft)}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:16px;line-height:1.45;margin:0}
+.wrap{max-width:1600px;margin:0 auto;padding-inline:20px;padding-block:22px 56px;display:flex;flex-direction:column;gap:18px}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.up{color:var(--green)} .dn{color:var(--red)}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px 24px}
+.top h1{font-size:clamp(26px,3vw,34px);font-weight:700;letter-spacing:-.015em;margin:0;line-height:1.1}
+.top h1 small{font-size:14px;font-weight:600;color:var(--muted);margin-left:10px;letter-spacing:.02em;vertical-align:middle;border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.top p{margin:6px 0 0;color:var(--ink-2);font-size:16px;max-width:70ch}
+.asof{font-size:14px;color:var(--muted)}
+.asof b{color:var(--ink);font-weight:600}
+
+/* index picker */
+.picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pick{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:var(--r);padding:12px 16px;cursor:pointer;min-width:0}
+.pick:hover{border-color:#c5cad1}
+.pick[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset}
+.pick .nm{font-size:18px;font-weight:700}
+.pick .mini{font-size:14px;color:var(--ink-2)}
+.pick .mini .num{font-size:14px}
+
+/* big numbers */
+.numbers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.big{background:var(--soft);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.big .lab{font-size:14px;color:var(--ink-2);font-weight:600}
+.big .val{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:clamp(24px,2.4vw,32px);font-weight:600;letter-spacing:-.02em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big .note{font-size:14px;color:var(--ink-2)}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.tag.up{background:var(--green-soft);border-color:transparent;color:#1d6b1d}
+.tag.dn{background:var(--red-soft);border-color:transparent;color:#a01d1d}
+
+/* view tabs */
+.viewbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.tab{border:2px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:600;font-size:15px;color:var(--ink-2);white-space:nowrap}
+.tab:hover{border-color:#c5cad1;color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.arrows{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px}
+.iconbtn{width:42px;height:42px;border-radius:999px;border:2px solid var(--line);background:var(--bg);cursor:pointer;display:grid;place-items:center;color:var(--ink)}
+.iconbtn:hover{border-color:#c5cad1}
+
+/* chart card */
+.card{border:1px solid var(--line);border-radius:var(--r);background:var(--bg);min-width:0}
+.chartcard{padding:12px 14px 10px;display:flex;flex-direction:column;gap:8px}
+.chartcard:fullscreen{border-radius:0;padding:14px 20px;overflow:auto}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.tgroup{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;border:2px solid var(--line);border-radius:999px;padding:2px;gap:2px;background:var(--bg)}
+.seg button{border:0;background:transparent;padding:6px 14px;border-radius:999px;cursor:pointer;font-size:14.5px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.seg button:hover{background:var(--soft);color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg button:disabled{opacity:.35;cursor:not-allowed}
+.btn{border:2px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;cursor:pointer;font-size:14.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px}
+.btn:hover{border-color:#c5cad1}
+.btn[aria-expanded="true"]{background:var(--soft)}
+.more{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;background:var(--soft);border-radius:10px;padding:12px 14px}
+.more .lab{font-size:13px;font-weight:700;color:var(--ink-2);margin-right:6px}
+.more select,.more input[type=number],.ranges input[type=date]{background:var(--bg);border:1px solid #cfd4da;border-radius:8px;padding:6px 9px;font-size:14.5px}
+.more input[type=number]{width:80px;font-family:var(--f-num)}
+.check{display:inline-flex;align-items:center;gap:7px;font-size:14.5px;cursor:pointer;user-select:none}
+.check input{width:17px;height:17px;accent-color:var(--ink);margin:0}
+.viewctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.viewctl .lab{font-size:14px;font-weight:600;color:var(--ink-2)}
+#chart{width:100%;height:clamp(600px,82vh,1150px)}
+.size-normal #chart{height:clamp(460px,60vh,720px)}
+.chartcard:fullscreen #chart{height:calc(100vh - 150px)}
+.ranges{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.ranges .seg button{font-family:var(--f-num);font-size:14px;padding:6px 12px}
+.ranges input[type=date]{font-family:var(--f-num);font-size:14px}
+.hint{font-size:14px;color:var(--muted)}
+
+/* stats under chart */
+.statsec{display:flex;flex-direction:column;gap:10px}
+.statsec h2,.detail h2,.bottom h2{font-size:20px;font-weight:700;margin:0;letter-spacing:-.01em}
+.statsec .sub{font-size:15px;color:var(--ink-2);margin:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.stat{background:var(--soft);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.stat .lab{font-size:14px;color:var(--ink-2);font-weight:600}
+.stat .val{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .note{font-size:13.5px;color:var(--muted)}
+.stat.hero .val{font-size:26px;white-space:normal}
+.stat .val small{font-size:.6em;font-weight:500}
+.pinned{border:2px solid var(--purple);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px}
+.pinned h2{color:var(--purple)}
+.pinned .head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* tables */
+.detail{padding:16px 18px}
+.detail .sub{font-size:15px;color:var(--ink-2);margin:4px 0 10px}
+.tscroll{overflow-x:auto}
+table.t{border-collapse:collapse;width:100%;font-size:15px;min-width:620px}
+table.t th{font-size:13px;color:var(--ink-2);font-weight:700;text-align:right;padding:8px 12px;border-bottom:2px solid var(--line);white-space:nowrap}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:14.5px;white-space:nowrap}
+table.t.click tbody tr{cursor:pointer}
+table.t.click tbody tr:hover{background:var(--soft)}
+table.t tr.cur td{background:#fff6e5;font-weight:600}
+.bar{display:inline-block;height:9px;border-radius:0 4px 4px 0;background:var(--red);vertical-align:middle;margin-right:6px}
+
+/* bottom */
+.bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.bottom .card{padding:16px 18px}
+.bottom p,.bottom li{color:var(--ink-2);font-size:15px;max-width:72ch}
+.bottom ul{padding-left:20px;margin:8px 0 0;display:flex;flex-direction:column;gap:7px}
+.idea{border-left:4px solid var(--orange);padding:4px 0 4px 14px;margin:10px 0}
+.idea .when{font-size:13px;color:var(--muted)}
+.idea h3{margin:2px 0 4px;font-size:17px}
+.idea p{margin:0}
+details summary{cursor:pointer;color:var(--ink-2);font-size:15px}
+.err{padding:24px;border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.loading{height:100%;display:grid;place-items:center;color:var(--muted);font-size:16px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;z-index:9}
+#csvbox{width:100%;height:130px;font-family:var(--f-num);font-size:13px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
+
+.bottom{grid-template-columns:minmax(0,1fr)!important}
+@media (max-width:1100px){ .numbers{grid-template-columns:repeat(3,minmax(0,1fr))} .bottom{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:700px){ .wrap{padding-inline:16px} .picker{grid-template-columns:minmax(0,1fr)} .numbers{grid-template-columns:repeat(2,minmax(0,1fr))} .big .val{font-size:22px}
+  #chart{height:clamp(480px,78vh,760px)} .size-normal #chart{height:440px} .arrows .hint{display:none}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px} .tab{padding:7px 13px;font-size:14px} #sizeSeg{display:none} .chartcard{padding:10px 8px} }
+@media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
+</style>
+
+<nav style="position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:6px;padding:8px 16px;background:#111418;font:600 15px 'IBM Plex Sans',Arial,sans-serif"><a href="../" style="color:#c9ced6;text-decoration:none;padding:6px 12px;border-radius:999px">Strategy</a><a href="./" style="color:#111418;background:#fff;text-decoration:none;padding:6px 12px;border-radius:999px">Trend Lab</a></nav>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Index Trend Lab</h1>
+      <p>Actual index level against its long-run trend: what the trend says you should have earned, and what you actually got.</p>
+    </div>
+    <div class="asof" id="asof">Loading…</div>
+  </header>
+
+  <nav class="picker" id="picker" aria-label="Choose an index">
+    <button class="pick" data-k="spx" aria-pressed="true"><span class="nm">S&amp;P 500</span><span class="mini">&nbsp;</span></button>
+    <button class="pick" data-k="ixic" aria-pressed="false"><span class="nm">Nasdaq Composite</span><span class="mini">&nbsp;</span></button>
+    <button class="pick" data-k="ndx" aria-pressed="false"><span class="nm">Nasdaq-100</span><span class="mini">&nbsp;</span></button>
+  </nav>
+
+  <section class="numbers" id="numbers" aria-label="Latest readings">
+    <div class="big"><span class="lab">Last close</span><span class="val">—</span><span class="note">&nbsp;</span></div>
+    <div class="big"><span class="lab">Trend level (expected)</span><span class="val">—</span><span class="note">&nbsp;</span></div>
+    <div class="big"><span class="lab">Gap to trend</span><span class="val">—</span><span class="note">&nbsp;</span></div>
+    <div class="big"><span class="lab">Trend return</span><span class="val">—</span><span class="note">&nbsp;</span></div>
+    <div class="big"><span class="lab">10 yrs if it returns to trend</span><span class="val">—</span><span class="note">&nbsp;</span></div>
+  </section>
+
+  <div class="viewbar">
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Charts"></nav>
+    <div class="arrows">
+      <span class="hint">or use ← → keys</span>
+      <button class="iconbtn" id="prevV" aria-label="Previous chart"><svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M10 3 5 8l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="iconbtn" id="nextV" aria-label="Next chart"><svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+
+  <section class="card chartcard" id="chartcard">
+    <div class="toolbar">
+      <div class="tgroup">
+        <div class="seg" id="scaleSeg" aria-label="Scale"><button data-v="log" aria-pressed="true">Log scale</button><button data-v="lin" aria-pressed="false">Linear</button></div>
+        <div class="seg" id="measureSeg" aria-label="Dollars"><button data-v="nominal" aria-pressed="true">Nominal</button><button data-v="real" aria-pressed="false">Inflation-adjusted</button></div>
+        <div class="seg" id="basisSeg" aria-label="Basis"><button data-v="price" aria-pressed="true">Price</button><button data-v="tr" aria-pressed="false" title="Dividends reinvested (S&amp;P 500 only)">With dividends</button></div>
+      </div>
+      <div class="tgroup">
+        <button class="btn" id="moreBtn" aria-expanded="false" aria-controls="more">More settings</button>
+        <div class="seg" id="sizeSeg" aria-label="Chart size"><button data-v="normal" aria-pressed="false">Normal</button><button data-v="large" aria-pressed="true">Large</button></div>
+        <button class="btn" id="fsBtn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Full screen</span></button>
+      </div>
+    </div>
+    <div class="more" id="more" hidden>
+      <div><label class="lab" for="model">Trend line</label>
+        <select id="model">
+          <option value="loglin">Straight line on log scale (constant growth)</option>
+          <option value="quad">Curved (growth rate can change)</option>
+          <option value="fixed">Fixed return I choose</option>
+        </select>
+        <span id="fixedWrap" hidden><input id="fixed" type="number" step="0.5" min="-20" max="40" value="7" aria-label="Expected return per year in percent"> % per year</span>
+      </div>
+      <div><label class="lab" for="fitFrom">Fit trend to years</label><input id="fitFrom" type="number" min="1871" max="2026" step="1" value="1940" aria-label="Fit from year"> to <input id="fitTo" type="number" min="1871" max="2026" step="1" placeholder="now" aria-label="Fit to year"></div>
+      <label class="check"><input type="checkbox" id="optGap" checked> Gap panel</label>
+      <label class="check"><input type="checkbox" id="optBands"> ±1σ / ±2σ bands</label>
+      <label class="check"><input type="checkbox" id="optRec"> Recessions</label>
+      <label class="check"><input type="checkbox" id="optEvents"> Market events</label>
+      <label class="check"><input type="checkbox" id="optProj"> Project trend 10 yrs</label>
+      <label class="check"><input type="checkbox" id="optExt"> Trend before fit years</label>
+    </div>
+    <div class="viewctl" id="viewctl"></div>
+    <div id="chart" role="img" aria-label="Interactive chart"><div class="loading" id="loading">Loading chart…</div></div>
+    <div class="ranges">
+      <div class="seg" id="rangeSeg" aria-label="Time range"><button data-y="1">1Y</button><button data-y="5">5Y</button><button data-y="10">10Y</button><button data-y="25">25Y</button><button data-y="50">50Y</button><button data-y="0">All</button></div>
+      <span><input type="date" id="dFrom" aria-label="Range start"> to <input type="date" id="dTo" aria-label="Range end"></span>
+      <button class="btn" id="copyCsv">Copy data (CSV)</button>
+      <span class="hint" id="zoomHint"></span>
+    </div>
+  </section>
+
+  <section class="statsec" id="statsec" aria-live="polite"></section>
+  <section class="card detail" id="detail" hidden></section>
+  <div id="csvWrap" class="card detail" hidden><p class="sub">Clipboard access was blocked. Select the text below and copy it.</p><textarea id="csvbox" readonly></textarea></div>
+
+  <section class="bottom">
+    <div class="card" hidden>
+      <h2>This week's improvement idea</h2>
+      <div id="ideaNow"></div>
+      <details id="ideaHist" hidden><summary>Earlier ideas</summary><div id="ideaList"></div></details>
+    </div>
+    <div class="card">
+      <h2>How to read it</h2>
+      <ul>
+        <li>The <b>red dashed line</b> is the trend: a straight-line fit through the index on a log scale over the fit years (1940 to now by default). Its slope is the <b>expected return</b>.</li>
+        <li>The <b>gap panel</b> shows how far the index sits above (green) or below (red) that line.</li>
+        <li><b>Inflation-adjusted</b> uses US CPI and shows everything in today's dollars. <b>With dividends</b> reinvests dividends (S&amp;P 500 only).</li>
+        <li>Weekly closes from Yahoo Finance; S&amp;P 500 before 1928 from Robert Shiller's monthly data. CPI and recessions from FRED/NBER.</li>
+        <li><b>Updates:</b> rebuilt automatically every US trading night from Yahoo Finance weekly closes, FRED and Shiller's data.</li>
+        <li>A trend describes the past. It is not a forecast and none of this is investment advice.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script id="itl-data" type="application/json"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.6.0/echarts.min.js" async></script>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const YEAR = 365.2425 * 864e5, DAY = 864e5;
+const parseD = s => Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10));
+const iso = t => new Date(t).toISOString().slice(0,10);
+const fmtDate = t => new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const C = {ink:'#111418', ink2:'#3f4651', muted:'#6b7280', line:'#e2e5e9', grid:'#e6e6e6', frame:'#2b2f36', bg:'#ffffff',
+  blue:'#1f77b4', red:'#d62728', green:'#2ca02c', orange:'#ff7f0e', purple:'#7b3fbf', band:'#8c8c8c', rec:'#9aa0a6',
+  ui:'"IBM Plex Sans","Helvetica Neue",Arial,sans-serif', num:'"IBM Plex Mono",Menlo,Consolas,monospace'};
+const IDX_COL = {spx:C.blue, ixic:C.orange, ndx:C.green};
+
+const VIEWS = [
+  {id:'trend', name:'Trend vs actual'},
+  {id:'dd', name:'Drawdowns'},
+  {id:'roll', name:'Rolling returns'},
+  {id:'annual', name:'Year by year'},
+  {id:'cmp', name:'Compare indices'},
+  {id:'analog', name:'Gap → future return'},
+];
+const EVENTS = [['1929-10-29','1929 crash'],['1932-06-01','1932 low'],['1973-10-17','Oil shock'],['1987-10-19','Black Monday'],['2000-03-24','Dot-com peak'],['2002-10-09','2002 low'],['2008-09-15','Lehman'],['2009-03-09','GFC low'],['2020-03-23','COVID low'],['2022-10-12','2022 low']];
+
+const DEF = {idx:'spx', measure:'nominal', basis:'price', scale:'log', model:'loglin', fixed:7, fitFrom:1940, fitTo:null,
+  gapPanel:true, bands:false, rec:false, events:false, proj:false, extend:false, view:0, range:null, roll:10, horizon:10, ddThr:20,
+  cmpMode:'rebased', cmpShow:{spx:true,ixic:true,ndx:true}, size:'large', more:false};
+let S = JSON.parse(JSON.stringify(DEF));
+try { const s = JSON.parse(localStorage.getItem('itl-state-v2') || 'null'); if (s) S = Object.assign(S, s); } catch(e) {}
+S.A = null; S.B = null;
+let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { const c = Object.assign({}, S); delete c.A; delete c.B; localStorage.setItem('itl-state-v2', JSON.stringify(c)); } catch(e) {} }, 300); };
+
+let D, chart, M;
+const cache = new Map();
+
+/* ---------- formatting ---------- */
+const NF = [0,1,2].map(d => new Intl.NumberFormat('en-US',{minimumFractionDigits:d, maximumFractionDigits:d}));
+function lvl(v){ if (v==null||!isFinite(v)) return '—'; const a=Math.abs(v); return a>=1e5? NF[0].format(v) : a>=1? NF[2].format(v) : v.toPrecision(3); }
+function pct(x,d=1,sign=true){ if (x==null||!isFinite(x)) return '—'; const s=(x*100).toFixed(d); return (sign && x>0?'+':'') + s.replace('-','−') + '%'; }
+function pts(x){ if (x==null||!isFinite(x)) return '—'; const a=Math.abs(x); const s = a>=1e5? NF[0].format(a) : a>=100? NF[1].format(a) : NF[2].format(a); return (x>=0?'+':'−')+s; }
+function ppy(x){ if (x==null||!isFinite(x)) return '—'; return (x>0?'+':'')+(x*100).toFixed(1).replace('-','−')+' pts/yr'; }
+function axisNum(v){ if (v===0) return '0'; const a=Math.abs(v); if (a>=1e6) return (v/1e6).toFixed(a>=1e7?0:1).replace(/\.0$/,'')+'M'; if (a>=1e4) return (v/1e3).toFixed(0)+'k'; if (a>=1000) return NF[0].format(v); if (a>=10) return v.toFixed(0); if (a>=1) return v.toFixed(1).replace(/\.0$/,''); return v.toPrecision(2); }
+const cls = x => x>0? 'up' : x<0? 'dn' : '';
+const years = ms => ms / YEAR;
+const esc = s => String(s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- math ---------- */
+function lowerBound(a, x){ let lo=0, hi=a.length; while(lo<hi){ const m=(lo+hi)>>1; if (a[m]<x) lo=m+1; else hi=m; } return lo; }
+function nearest(a, x){ const i=lowerBound(a,x); if (i<=0) return 0; if (i>=a.length) return a.length-1; return (x-a[i-1] <= a[i]-x)? i-1 : i; }
+function quantile(s, q){ if (!s.length) return NaN; const p=(s.length-1)*q, b=Math.floor(p), r=p-b; return s[b+1]!==undefined? s[b]+r*(s[b+1]-s[b]) : s[b]; }
+function solve3(A, b){ const m=A.map((r,i)=>[...r,b[i]]); for(let c=0;c<3;c++){ let p=c; for(let r=c+1;r<3;r++) if(Math.abs(m[r][c])>Math.abs(m[p][c])) p=r; [m[c],m[p]]=[m[p],m[c]]; for(let r=0;r<3;r++){ if(r===c) continue; const f=m[r][c]/m[c][c]; for(let k=c;k<4;k++) m[r][k]-=f*m[c][k]; } } return [m[0][3]/m[0][0], m[1][3]/m[1][1], m[2][3]/m[2][2]]; }
+function niceStep(raw){ const e=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/e; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e; }
+function linTicks(lo,hi,n=6){ const st=niceStep((hi-lo)/n); const out=[]; for(let v=Math.ceil(lo/st)*st; v<=hi+st*1e-9; v+=st) out.push(+v.toPrecision(12)); return out; }
+function logTicks(lo,hi){
+  const span=Math.log10(hi/lo); let out=[];
+  if (span>6){ const k=Math.ceil(span/6); for(let e=Math.ceil(Math.log10(lo)); e<=Math.floor(Math.log10(hi)); e++) if (e%k===0) out.push(Math.pow(10,e)); }
+  else { const set = span>2.5? [1] : span>1.2? [1,2,5] : span>0.55? [1,2,3,5,7] : [1,1.5,2,2.5,3,4,5,6,7,8,9];
+    for(let e=Math.floor(Math.log10(lo)); e<=Math.ceil(Math.log10(hi)); e++) for(const m of set){ const v=m*Math.pow(10,e); if (v>=lo && v<=hi) out.push(v); } }
+  if (out.length<3) out = linTicks(lo,hi,5).filter(v=>v>0);
+  return out;
+}
+let tickSpan = 100;
+function timeTicks(a,b){
+  const span=(b-a)/YEAR; tickSpan=span; const target=Math.max(3, Math.round((($('#chart').clientWidth||900)-110)/110)); const out=[];
+  if (span>2.5){ const raw=span/target; const step=[1,2,5,10,20,25,50,100].find(x=>x>=raw)||100;
+    for(let y=Math.ceil(new Date(a).getUTCFullYear()/step)*step; y<=new Date(b).getUTCFullYear(); y+=step){ const t=Date.UTC(y,0,1); if (t>=a&&t<=b) out.push(t); } }
+  else { const raw=span*12/target; const step=[1,2,3,6,12].find(x=>x>=raw)||12; const d=new Date(a); let y=d.getUTCFullYear(), mo=d.getUTCMonth()+1;
+    while(true){ if (mo>11){mo-=12;y++;} const t=Date.UTC(y,mo,1); if (t>b) break; if (mo%step===0) out.push(t); mo++; } }
+  return out;
+}
+const timeFmt = v => { const d=new Date(v); return (tickSpan>2.5 && d.getUTCMonth()===0)? String(d.getUTCFullYear()) : d.toLocaleDateString('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'}); };
+function xTicksOpt(a,b,n){ const tk=timeTicks(a,b); const ax={axisLabel:{customValues:tk, formatter:timeFmt}, axisTick:{customValues:tk}}; return Array.from({length:n},()=>ax); }
+
+/* ---------- data model ---------- */
+function prep(){ for (const [k,s] of Object.entries(D.series)){ s.key=k; s.t=s.d.map(parseD); s.x=s.t.map(years); s.wk0=parseD(s.monthlyUntil); } }
+function effBasis(k){ return (S.basis==='tr' && D.series[k].tr)? 'tr' : 'price'; }
+function values(k, basis){ const s=D.series[k]; const tr = (basis||effBasis(k))==='tr' && s.tr; return S.measure==='real'? (tr? s.rtr : s.r) : (tr? s.tr : s.p); }
+function model(k, forceBasis){
+  const basis = forceBasis || effBasis(k);
+  const sig = [k,basis,S.measure,S.model,S.fixed,S.fitFrom,S.fitTo,S.extend].join('|');
+  if (cache.has(sig)) return cache.get(sig);
+  const s=D.series[k], v=values(k,basis), x=s.x, t=s.t, n=v.length, y=v.map(Math.log);
+  const x0=(S.fitFrom||1871)-1970, x1=(S.fitTo? S.fitTo+1 : 9999)-1970;
+  let idx=[]; for(let i=0;i<n;i++) if (x[i]>=x0 && x[i]<x1) idx.push(i);
+  if (idx.length<30) idx=v.map((_,i)=>i);
+  const N=idx.length; let xm=0, ym=0; for(const i of idx){ xm+=x[i]; ym+=y[i]; } xm/=N; ym/=N;
+  let f, growth;
+  if (S.model==='quad'){
+    let S1=0,S2=0,S3=0,S4=0,T0=0,T1=0,T2=0;
+    for(const i of idx){ const u=x[i]-xm, u2=u*u; S1+=u; S2+=u2; S3+=u2*u; S4+=u2*u2; T0+=y[i]; T1+=u*y[i]; T2+=u2*y[i]; }
+    const c=solve3([[N,S1,S2],[S1,S2,S3],[S2,S3,S4]],[T0,T1,T2]);
+    f = X => { const u=X-xm; return c[0]+c[1]*u+c[2]*u*u; }; growth = X => c[1]+2*c[2]*(X-xm);
+  } else if (S.model==='fixed'){
+    const b=Math.log(1+(+S.fixed||0)/100); let a=0; for(const i of idx) a+=y[i]-b*x[i]; a/=N; f = X => a+b*X; growth = () => b;
+  } else {
+    let sxy=0,sxx=0; for(const i of idx){ sxy+=(x[i]-xm)*(y[i]-ym); sxx+=(x[i]-xm)**2; } const b=sxy/sxx, a=ym-b*xm; f = X => a+b*X; growth = () => b;
+  }
+  let ss=0; for(const i of idx){ const r=y[i]-f(x[i]); ss+=r*r; } const sigma=Math.sqrt(ss/N);
+  const trend=new Array(n), gap=new Array(n), z=new Array(n), dd=new Array(n), athI=new Array(n); let peak=-Infinity, pk=0;
+  for(let i=0;i<n;i++){ trend[i]=Math.exp(f(x[i])); gap[i]=v[i]/trend[i]-1; z[i]=(y[i]-f(x[i]))/sigma; if (v[i]>=peak){peak=v[i]; pk=i;} dd[i]=v[i]/peak-1; athI[i]=pk; }
+  const zFit = idx.map(i=>z[i]).sort((a,b)=>a-b);
+  const m = {k, s, basis, t, x, v, n, f, growth, sigma, trend, gap, z, dd, athI, zFit, ts: S.extend? 0 : idx[0],
+    fitY0: 1970+Math.floor(x[idx[0]]), fitY1: 1970+Math.floor(x[idx[idx.length-1]])};
+  m.trendAt = T => Math.exp(f(years(T)));
+  m.cagrAt = T => Math.exp(growth(years(T)))-1;
+  cache.set(sig, m); return m;
+}
+function isTime(v){ return ['trend','dd','roll','cmp'].includes(v); }
+function fullSpan(m){
+  const v = VIEWS[S.view].id;
+  if (v==='cmp'){ const ks=['spx','ixic','ndx'].filter(k=>S.cmpShow[k]); return [Math.max(...ks.map(k=>D.series[k].t[0])), Math.max(...ks.map(k=>D.series[k].t[D.series[k].t.length-1]))]; }
+  return [m.t[0], m.t[m.n-1] + (S.proj && v==='trend'? 10*YEAR : 0)];
+}
+function curRange(m){ const [a,b]=fullSpan(m); if (!S.range) return [a,b]; return [Math.max(a,S.range[0]), Math.min(b,S.range[1])]; }
+function rangeIdx(m){ const [a,b]=curRange(m); let i0=lowerBound(m.t,a), i1=lowerBound(m.t,b+1)-1; i0=Math.min(Math.max(0,i0),m.n-1); i1=Math.min(Math.max(i0,i1),m.n-1); return [i0,i1]; }
+function rangeStats(m,i0,i1){
+  const t=m.t, v=m.v, yrs=(t[i1]-t[i0])/YEAR;
+  const tot=v[i1]/v[i0]-1, cagr = yrs>0.05? Math.pow(v[i1]/v[i0],1/yrs)-1 : NaN, exp = yrs>0.05? Math.pow(m.trend[i1]/m.trend[i0],1/yrs)-1 : NaN;
+  let pk=v[i0], mdd=0, pkI=i0, mddPk=i0, mddTr=i0, above=0, nTr=0, sr=0, sdt=0, best=-Infinity, worst=Infinity, bI=-1, wI=-1; const rets=[];
+  for(let i=i0;i<=i1;i++){
+    if (v[i]>pk){pk=v[i]; pkI=i;} const d=v[i]/pk-1; if (d<mdd){mdd=d; mddPk=pkI; mddTr=i;}
+    if (i>=m.ts){ nTr++; if (m.gap[i]>0) above++; }
+    if (i>i0){ const r=Math.log(v[i]/v[i-1]), dt=(t[i]-t[i-1])/YEAR; rets.push([r,dt]); sr+=r; sdt+=dt;
+      if (t[i]-t[i-1] <= 10*DAY){ const w=v[i]/v[i-1]-1; if (w>best){best=w;bI=i;} if (w<worst){worst=w;wI=i;} } }
+  }
+  const mu = sdt? sr/sdt : 0; let vs=0; for(const [r,dt] of rets) vs+=(r-mu*dt)**2/dt; const vol = rets.length>3? Math.sqrt(vs/rets.length) : NaN;
+  const g0=Math.max(i0,m.ts);
+  return {yrs, tot, cagr, exp, excess:cagr-exp, gap0: g0<=i1? m.gap[g0] : NaN, gap1: i1>=m.ts? m.gap[i1] : NaN, mdd, mddPk, mddTr, vol, best, worst, bI, wI, above: nTr? above/nTr : NaN};
+}
+
+/* ---------- top numbers ---------- */
+function gapTag(z){
+  if (z>=2) return '<span class="tag up">Far above trend</span>';
+  if (z>=1) return '<span class="tag up">Above trend</span>';
+  if (z<=-2) return '<span class="tag dn">Far below trend</span>';
+  if (z<=-1) return '<span class="tag dn">Below trend</span>';
+  return '<span class="tag">Near trend</span>';
+}
+function renderNumbers(){
+  const m=M, L=m.n-1, t=m.t, v=m.v;
+  const wk=v[L]/v[L-1]-1, z=m.z[L], pctile=lowerBound(m.zFit,z)/m.zFit.length;
+  const T10=t[L]+10*YEAR, imp10=Math.pow(m.trendAt(T10)/v[L],1/10)-1, g=m.cagrAt(t[L]);
+  const yStart=Date.UTC(new Date(t[L]).getUTCFullYear(),0,1), iy=lowerBound(t,yStart)-1, ytd=iy>=0? v[L]/v[iy]-1 : NaN;
+  const cells = [
+    [lvl(v[L]), `<span class="${cls(wk)}">${pct(wk,2)}</span> this week · ${fmtDate(t[L])}<br>YTD <span class="${cls(ytd)}">${pct(ytd)}</span> · ${m.dd[L]>-0.0005? 'record high' : pct(m.dd[L])+' from high'}`],
+    [lvl(m.trend[L]), `Where the trend line is today<br>(fit ${m.fitY0}–${m.fitY1})`],
+    [`<span class="${cls(m.gap[L])}">${pct(m.gap[L])}</span>`, `${gapTag(z)} ${pts(v[L]-m.trend[L])}<br>Higher than ${Math.round(pctile*100)}% of weeks since ${m.fitY0}`],
+    [`${pct(g,1,false)}<span style="font-size:.6em">/yr</span>`, `The long-run expected return<br>for ${m.s.name}${S.measure==='real'?' after inflation':''}`],
+    [`<span class="${cls(imp10-g)}">${pct(imp10,1,false)}</span><span style="font-size:.6em">/yr</span>`, `If the gap closes by ${new Date(T10).getUTCFullYear()}<br>vs ${pct(g,1,false)}/yr trend`],
+  ];
+  $$('#numbers .big').forEach((el,i)=>{ el.querySelector('.val').innerHTML=cells[i][0]; el.querySelector('.note').innerHTML=cells[i][1]; });
+  // picker minis
+  $$('#picker .pick').forEach(b=>{ const k=b.dataset.k; const mm=model(k); const l=mm.n-1;
+    b.setAttribute('aria-pressed', k===S.idx);
+    b.querySelector('.mini').innerHTML = `<span class="num">${lvl(mm.v[l])}</span> · <span class="num ${cls(mm.gap[l])}">${pct(mm.gap[l],0)}</span> vs trend`; });
+}
+
+/* ---------- chart building blocks ---------- */
+const FS = () => (TOUCH || $('#chart').clientWidth < 640)? 12 : 14;
+function baseOpt(){
+  return { animation:false, textStyle:{fontFamily:C.ui, color:C.ink2, fontSize:FS()},
+    tooltip:{trigger:'axis', confine:true, backgroundColor:'#ffffff', borderColor:'#c9ced6', borderWidth:1, padding:[10,12],
+      textStyle:{color:C.ink, fontSize:FS(), fontFamily:C.ui}, extraCssText:'box-shadow:0 8px 28px rgba(0,0,0,.16);border-radius:10px;',
+      axisPointer:{type:'line', lineStyle:{color:'#555', width:1}, label:{show:false}}} };
+}
+function titleBlock(text, sub){ return {text, subtext:sub||'', left:'center', top:4, itemGap:6, textStyle:{fontFamily:C.ui, fontSize:FS()+4, fontWeight:600, color:C.ink}, subtextStyle:{fontFamily:C.ui, fontSize:FS(), color:C.ink2}}; }
+const ICON = {line:'path://M0,0h30v3h-30z', dash:'path://M0,0h8v3h-8z M11,0h8v3h-8z M22,0h8v3h-8z', dot:'path://M0,0h3v2h-3z M6,0h3v2h-3z M12,0h3v2h-3z M18,0h3v2h-3z M24,0h3v2h-3z', box:'rect', dotm:'circle'};
+const LI = (name, icon) => ({name, icon: ICON[icon]||icon});
+function legendBox(items, left, top, extra={}){ items = items.map(it => typeof it==='string'? LI(it,'line') : it); return Object.assign({data:items, left, top, orient:'vertical', backgroundColor:'rgba(255,255,255,0.92)', borderColor:'#cfcfcf', borderWidth:1, borderRadius:4, padding:[8,12], itemGap:10, itemWidth:30, itemHeight:3, textStyle:{fontSize:FS(), color:C.ink, fontFamily:C.ui}, z:10}, extra); }
+const gridBox = (o) => Object.assign({show:true, borderColor:C.frame, borderWidth:1, backgroundColor:'transparent', containLabel:false}, o);
+const timeAxis = (gi, show=true, name='') => ({type:'time', gridIndex:gi, name, nameLocation:'middle', nameGap:30, nameTextStyle:{color:C.ink2, fontSize:FS()},
+  axisLine:{show:false}, axisTick:{show:show, length:5, lineStyle:{color:C.frame}}, splitLine:{show:true, lineStyle:{color:C.grid}},
+  axisLabel:{show, color:C.ink, fontFamily:C.ui, fontSize:FS(), hideOverlap:true, formatter:timeFmt}, axisPointer:{label:{show:false}}});
+const valAxis = (gi, fmt, extra={}) => Object.assign({type:'value', gridIndex:gi, scale:true, axisLine:{show:false}, axisTick:{show:true, length:5, lineStyle:{color:C.frame}},
+  splitLine:{lineStyle:{color:C.grid}}, axisLabel:{color:C.ink, fontFamily:C.ui, fontSize:FS(), formatter:fmt}, nameLocation:'middle', nameGap:58, nameRotate:90, nameTextStyle:{color:C.ink2, fontSize:FS()}}, extra);
+const zoomers = (axes) => [
+  {type:'inside', xAxisIndex:axes, filterMode:'none', zoomOnMouseWheel:true, moveOnMouseMove:!TOUCH, moveOnTouch:false, preventDefaultMouseMove:false},
+  {type:'slider', xAxisIndex:axes, filterMode:'none', bottom:8, height:30, borderColor:'#cfd4da', backgroundColor:'#f6f7f9', fillerColor:'rgba(31,119,180,0.14)',
+    dataBackground:{lineStyle:{color:'#9aa0a6', opacity:.7}, areaStyle:{color:'#9aa0a6', opacity:.15}}, selectedDataBackground:{lineStyle:{color:C.blue, opacity:.8}, areaStyle:{color:C.blue, opacity:.15}},
+    handleStyle:{color:'#fff', borderColor:'#6b7280', borderWidth:1.5}, handleSize:'110%', moveHandleStyle:{color:'#9aa0a6', opacity:.5},
+    textStyle:{color:C.ink2, fontFamily:C.num, fontSize:12}, labelFormatter: v => iso(v), brushSelect:false}
+];
+function hexA(hex,a){ const h=hex.replace('#',''); return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`; }
+function recAreas(t0,t1){ if (!S.rec) return []; return D.recessions.filter(r=>parseD(r[1]||'2999-01-01')>=t0 && parseD(r[0])<=t1).map(r=>[{xAxis:Math.max(t0,parseD(r[0])), itemStyle:{color:hexA(C.rec,.18)}},{xAxis:Math.min(t1, r[1]? parseD(r[1]) : t1)}]); }
+function eventLines(t0,t1,span){ if (!S.events) return []; const w=Math.max(200,($('#chart').clientWidth||900)-110), per=w/(span||(t1-t0)||1); let lastX=-Infinity;
+  return EVENTS.map(([d,l])=>[parseD(d),l]).filter(([t])=>t>=t0&&t<=t1).map(([t,l])=>{ const x=t*per, show=x-lastX>18; if (show) lastX=x;
+    return {xAxis:t, lineStyle:{color:'#777', type:[3,3], width:1}, label:{show, formatter:l, color:C.ink2, fontSize:FS()-2, fontFamily:C.ui, position:'insideEndTop', distance:[0,4]}}; }); }
+function pinLines(m, lab=true){ const out=[]; for (const key of ['A','B']){ const i=S[key]; if (i==null||i>=m.n) continue; out.push({xAxis:m.t[i], lineStyle:{color:C.purple, width:2, type:'solid'}, label:{show:lab, formatter:key, color:C.purple, fontWeight:700, fontSize:FS()+1, position:'end', distance:3}}); } return out; }
+function pinArea(m){ if (S.A==null||S.B==null) return []; return [[{xAxis:m.t[S.A], itemStyle:{color:hexA(C.purple,.07)}},{xAxis:m.t[S.B]}]]; }
+const tf = v => S.scale==='log'? Math.log10(v) : v;
+const lineS = (id, name, data, color, extra={}) => Object.assign({id, name, type:'line', data, showSymbol:false, symbol:'none', lineStyle:{width:2, color}, itemStyle:{color}, emphasis:{disabled:true}, z:3}, extra);
+const tipRow = (a,b) => `<tr><td style="color:${C.ink2};padding:2px 14px 2px 0">${a}</td><td style="text-align:right;font-family:${C.num};font-weight:500">${b}</td></tr>`;
+const tipHead = s => `<div style="font-weight:700;margin-bottom:5px;font-size:${FS()+1}px">${s}</div><table style="border-collapse:collapse">`;
+function seriesLabel(m){ return `${m.s.name}${S.measure==='real'?', inflation-adjusted':''}${m.basis==='tr'?', with dividends':''}`; }
+function trendName(m){ return S.model==='fixed'? `Fixed ${S.fixed}%/yr trend` : S.model==='quad'? `Curved trend (${m.fitY0}–${S.fitTo? m.fitY1 : 'present'})` : `Log-linear trend (${m.fitY0}–${S.fitTo? m.fitY1 : 'present'})`; }
+
+/* ---------- view: trend ---------- */
+let H = {};
+function trendOpt(m){
+  const [t0,t1]=fullSpan(m), L=m.n-1, gapOn=S.gapPanel;
+  const act=m.t.map((t,i)=>[t, tf(m.v[i])]);
+  const tr=m.t.map((t,i)=>[t, i<m.ts? null : tf(m.trend[i])]);
+  if (S.proj) for(let T=m.t[L]+7*DAY; T<=m.t[L]+10*YEAR; T+=7*DAY) tr.push([T, tf(m.trendAt(T))]);
+  const band=k=>tr.map(([T,y])=>[T, y==null? null : S.scale==='log'? y+k*m.sigma/Math.LN10 : y*Math.exp(k*m.sigma)]);
+  const h=H.h, fs=FS(), left = fs<14? 54 : 84, right = fs<14? 12 : 28;
+  const top=fs<14? 80 : 74, slider=48, xl=34;
+  const g1h = gapOn? Math.round(h*0.24) : 0, gapTitle = gapOn? 40 : 0;
+  const g0h = h - top - slider - xl - (gapOn? g1h + gapTitle + 8 : 0);
+  const g1top = top + g0h + gapTitle + 8;
+  const nm=seriesLabel(m), tn=trendName(m);
+  const series=[
+    lineS('act', m.s.name, act, C.blue, {xAxisIndex:0, yAxisIndex:0, z:5, lineStyle:{width:2, color:C.blue}, markArea:{silent:true, data:[...recAreas(t0,t1), ...pinArea(m)]}, markLine:{silent:true, symbol:['none','none'], data:[...eventLines(t0,t1), ...pinLines(m)]}}),
+    lineS('trend', tn, tr, C.red, {xAxisIndex:0, yAxisIndex:0, z:4, lineStyle:{width:2.5, color:C.red, type:[8,5]}}),
+  ];
+  const legend=[LI(m.s.name,'line'), LI(tn,'dash')];
+  if (S.bands){
+    const bs = (id,k,dash,nmB)=> lineS(id, nmB, band(k), C.band, {xAxisIndex:0,yAxisIndex:0,z:2,lineStyle:{width:1.3,color:C.band,type:dash}});
+    series.push(bs('u1',1,[4,4],'±1σ band'), bs('d1',-1,[4,4],'±1σ band'), bs('u2',2,[1,3],'±2σ band'), bs('d2',-2,[1,3],'±2σ band'));
+    legend.push(LI('±1σ band','dash'), LI('±2σ band','dot'));
+  }
+  const opt = Object.assign(baseOpt(), {
+    title:[titleBlock(`${m.s.name} (Weekly, ${S.measure==='real'?'Inflation-adjusted, ':''}${m.basis==='tr'?'With dividends, ':''}${S.scale==='log'?'Log':'Linear'} Scale)`,
+      `Trend ${pct(m.cagrAt(m.t[L]),1,false)} per year (fit ${m.fitY0}–${m.fitY1})${FS()<14? '\n' : '   ·   '}Now ${pct(Math.abs(m.gap[L]),0,false)} ${m.gap[L]>=0?'above':'below'} trend`)],
+    legend: legendBox(legend, left+12, top+10),
+    grid:[gridBox({left, right, top, height:g0h})],
+    xAxis:[timeAxis(0, !gapOn, gapOn? '' : 'Year')],
+    yAxis:[valAxis(0, v=>axisNum(S.scale==='log'? Math.pow(10,v) : v), {name: fs<14? '' : `Close (${S.scale==='log'?'log scale':'linear'})`})],
+    axisPointer:{link:[{xAxisIndex:'all'}]},
+    dataZoom: zoomers(gapOn? [0,1] : [0]),
+    tooltip: Object.assign(baseOpt().tooltip, {formatter: p => trendTip(m, p)}),
+    series,
+  });
+  if (gapOn){
+    const gp=m.t.map((t,i)=>[t, i<m.ts? null : Math.max(0,m.gap[i])*100]), gn=m.t.map((t,i)=>[t, i<m.ts? null : Math.min(0,m.gap[i])*100]);
+    const sig = S.bands? [1,-1,2,-2].map(k=>({yAxis:(Math.exp(k*m.sigma)-1)*100, lineStyle:{color:C.band, type:Math.abs(k)===1?[4,4]:[1,3], width:1.2}, label:{show:true, position:'insideEndTop', formatter:(k>0?'+':'−')+Math.abs(k)+'σ', color:C.ink2, fontSize:fs-2}})) : [];
+    opt.title.push({text:`${m.s.name} above / below trend (%)`, left:left, top:g1top-gapTitle+8, textStyle:{fontFamily:C.ui, fontSize:fs+1, fontWeight:600, color:C.ink}});
+    opt.grid.push(gridBox({left, right, top:g1top, height:g1h}));
+    opt.xAxis.push(timeAxis(1, true, ''));
+    opt.yAxis.push(valAxis(1, v=>(v>0?'+':'')+Math.round(v)+'%', {name: fs<14? '' : '% vs trend', nameGap:58}));
+    series.push(lineS('gpos', 'Above trend', gp, C.green, {xAxisIndex:1, yAxisIndex:1, lineStyle:{width:1, color:C.green}, areaStyle:{color:hexA(C.green,.55)},
+      markLine:{silent:true, symbol:['none','none'], data:[{yAxis:0, lineStyle:{color:'#000', type:'solid', width:1.5}, label:{show:false}}, ...sig, ...pinLines(m,false)]},
+      markArea:{silent:true, data:[...recAreas(t0,t1), ...pinArea(m)]}}));
+    series.push(lineS('gneg', 'Below trend', gn, C.red, {xAxisIndex:1, yAxisIndex:1, lineStyle:{width:1, color:C.red}, areaStyle:{color:hexA(C.red,.6)}}));
+    opt.legend = [opt.legend, legendBox([LI('Above trend','box'), LI('Below trend','box')], left+12, g1top+8, {orient:'horizontal', padding:[5,10], itemWidth:18, itemHeight:12})];
+  }
+  return opt;
+}
+function trendTip(m, params){
+  const pa=params.find(p=>p.seriesId==='act') || params[0]; if (!pa) return '';
+  const T=pa.value[0], L=m.n-1;
+  if (T > m.t[L]+DAY){ const tv=m.trendAt(T); return tipHead(`${fmtDate(T)} <span style="font-weight:400;color:${C.muted}">projection</span>`) + tipRow(`<span style="color:${C.red}">■</span> Trend level`, lvl(tv)) + tipRow('Per year from today', pct(Math.pow(tv/m.v[L], YEAR/(T-m.t[L]))-1,1,false)) + '</table>'; }
+  const i=nearest(m.t,T), [i0]=rangeIdx(m), mon=m.t[i]<m.s.wk0;
+  let h = tipHead(mon? new Date(m.t[i]).toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})+` <span style="font-weight:400;color:${C.muted}">(monthly average)</span>` : 'Week of '+fmtDate(m.t[i]));
+  h += tipRow(`<span style="color:${C.blue}">■</span> ${m.s.name}`, lvl(m.v[i]));
+  if (i<m.ts){ h += `<tr><td colspan="2" style="color:${C.muted};padding-top:4px">Before the fit years (${m.fitY0}+), so no trend here.</td></tr>` + tipRow('From all-time high', pct(m.dd[i])); return h+'</table>'; }
+  const gc = m.gap[i]>=0? C.green : C.red;
+  h += tipRow(`<span style="color:${C.red}">■</span> Trend (expected)`, lvl(m.trend[i]));
+  h += tipRow('<b>Difference</b>', `<b style="color:${gc}">${pts(m.v[i]-m.trend[i])}  (${pct(m.gap[i])})</b>`);
+  h += tipRow('Gap in standard deviations', `${m.z[i]>=0?'+':'−'}${Math.abs(m.z[i]).toFixed(2)}σ`);
+  h += tipRow('From all-time high', pct(m.dd[i]));
+  if (i>i0){
+    const yrs=(m.t[i]-m.t[i0])/YEAR, since=m.v[i]/m.v[i0]-1, cg=yrs>0.2? Math.pow(m.v[i]/m.v[i0],1/yrs)-1 : NaN, ecg=yrs>0.2? Math.pow(m.trend[i]/m.trend[i0],1/yrs)-1 : NaN;
+    h += `<tr><td colspan="2" style="padding-top:8px;color:${C.muted};font-size:${FS()-1}px">From ${fmtDate(m.t[i0])} (left edge) to here</td></tr>`;
+    h += tipRow('Actual return', `${pct(since,0)}${isFinite(cg)? ' · '+pct(cg,1,false)+'/yr' : ''}`);
+    if (isFinite(ecg)) h += tipRow('Trend expected', `${pct(ecg,1,false)}/yr`);
+    if (isFinite(cg)) h += tipRow('Actual − expected', `<span style="color:${cg-ecg>=0?C.green:C.red}">${ppy(cg-ecg)}</span>`);
+  }
+  h += `<tr><td colspan="2" style="padding-top:6px;color:${C.purple}">${S.A!=null && S.B==null? 'Click to pin B here' : 'Click to pin A here'}</td></tr>`;
+  return h+'</table>';
+}
+
+/* ---------- y range for the visible window ---------- */
+function fitY(){
+  const view=VIEWS[S.view].id, m=M; if (!chart) return;
+  if (view==='trend'){
+    const [a,b]=curRange(m); const i0=lowerBound(m.t,a), i1=Math.min(m.n-1, lowerBound(m.t,b+1)-1);
+    let lo=Infinity, hi=-Infinity, glo=Infinity, ghi=-Infinity; const bu=S.bands? Math.exp(2*m.sigma) : 1;
+    for(let i=Math.max(0,i0); i<=i1; i++){ const v=m.v[i]; lo=Math.min(lo,v); hi=Math.max(hi,v); if (i<m.ts) continue; const tr=m.trend[i]; lo=Math.min(lo,tr/bu); hi=Math.max(hi,tr*bu); glo=Math.min(glo,m.gap[i]); ghi=Math.max(ghi,m.gap[i]); }
+    if (S.proj && b>m.t[m.n-1]) hi=Math.max(hi, m.trendAt(b)*bu);
+    if (!isFinite(glo)){ glo=-0.1; ghi=0.1; }
+    if (!isFinite(lo)) return;
+    let yA;
+    if (S.scale==='log'){ const l=Math.log10(lo), h=Math.log10(hi), pad=(h-l)*0.05||0.02; const ticks=logTicks(Math.pow(10,l-pad),Math.pow(10,h+pad)).map(Math.log10); yA={min:l-pad, max:h+pad, axisLabel:{customValues:ticks}, axisTick:{customValues:ticks}}; }
+    else { const st=niceStep((hi-lo)/6); yA={min:Math.max(0,Math.floor((lo-(hi-lo)*0.03)/st)*st), max:Math.ceil((hi+(hi-lo)*0.03)/st)*st, interval:st, axisLabel:{customValues:null}, axisTick:{customValues:null}}; }
+    const upd = {xAxis:xTicksOpt(a,b,S.gapPanel?2:1), yAxis:[yA], series:[{id:'act', markLine:{data:[...eventLines(Math.max(a,m.t[0]),Math.min(b,m.t[m.n-1]),b-a), ...pinLines(m)]}}]};
+    if (S.gapPanel){ const s1=S.bands? (Math.exp(2*m.sigma)-1)*100 : 0, s2=S.bands? (Math.exp(-2*m.sigma)-1)*100 : 0;
+      const gl=Math.min(glo*100,s2,0), gh=Math.max(ghi*100,s1,0), gst=niceStep((gh-gl)/4); upd.yAxis.push({min:Math.floor(gl/gst-0.1)*gst, max:Math.ceil(gh/gst+0.1)*gst, interval:gst}); }
+    chart.setOption(upd);
+  } else if (isTime(view)){
+    const opt=chart.getOption(); const [xa,xb]=curRange(M); chart.setOption({xAxis:xTicksOpt(xa,xb,1)});
+    const [a,b]=S.range||[-Infinity,Infinity]; let lo=Infinity, hi=-Infinity;
+    for (const s of opt.series){ if (s.yAxisIndex) continue; for (const p of (s.data||[])){ if (!p || p[1]==null) continue; if (p[0]>=a && p[0]<=b){ lo=Math.min(lo,p[1]); hi=Math.max(hi,p[1]); } } }
+    if (!isFinite(lo)) return;
+    if (view==='dd'){ const st=niceStep(Math.max(1,-lo)/5); chart.setOption({yAxis:[{min:Math.floor(lo*1.04/st)*st, max:0, interval:st}]}); return; }
+    if (view==='roll'){ lo=Math.min(lo,0,rollRef); hi=Math.max(hi,0,rollRef); const st=niceStep((hi-lo)/6); chart.setOption({yAxis:[{min:Math.floor(lo/st)*st, max:Math.ceil(hi/st)*st, interval:st}]}); return; }
+    if (view==='cmp'){
+      if (S.cmpMode==='rebased' && S.scale==='log'){ const pad=(hi-lo)*0.05||0.02; const ticks=logTicks(Math.pow(10,lo-pad),Math.pow(10,hi+pad)).map(Math.log10); chart.setOption({yAxis:[{min:lo-pad,max:hi+pad,axisLabel:{customValues:ticks},axisTick:{customValues:ticks}}]}); }
+      else { const st=niceStep((hi-lo)/6); chart.setOption({yAxis:[{min:Math.floor(lo/st)*st, max:Math.ceil(hi/st)*st, interval:st, axisLabel:{customValues:null}, axisTick:{customValues:null}}]}); }
+    }
+  }
+}
+function layoutLR(){ const fs=FS(); return {left: fs<14? 54 : 84, right: fs<14? 12 : 28, top: fs<14? 80 : 74}; }
+
+/* ---------- view: drawdowns ---------- */
+function ddEpisodes(m, thr){ const out=[]; let i=0; const n=m.n;
+  while(i<n){ if (m.dd[i] > -thr){ i++; continue; } const pk=m.athI[i]; let tr=i, j=i; while(j<n && m.v[j]<m.v[pk]){ if (m.v[j]<m.v[tr]) tr=j; j++; } out.push({pk,tr,rec:j<n? j : null, depth:m.v[tr]/m.v[pk]-1}); i=j+1; }
+  return out; }
+function ddOpt(m){
+  const [t0,t1]=fullSpan(m), {left,right,top}=layoutLR(), L=m.n-1;
+  return Object.assign(baseOpt(), {
+    title:[titleBlock(`${m.s.name}: Decline From Previous Record High`, `Today ${m.dd[L]>-0.0005? 'at a record high' : pct(m.dd[L])+' below the record'}   ·   Worst ever ${pct(Math.min(...m.dd))}`)],
+    grid:gridBox({left,right,top,bottom:84}), xAxis:timeAxis(0,true,''), yAxis:valAxis(0, v=>Math.round(v)+'%', {name: FS()<14? '' : 'Below record high'}),
+    dataZoom:zoomers([0]),
+    tooltip:Object.assign(baseOpt().tooltip,{formatter:p=>{ const i=nearest(m.t,p[0].value[0]), a=m.athI[i];
+      return tipHead(fmtDate(m.t[i])) + tipRow('Level', lvl(m.v[i])) + tipRow('Below record', `<b style="color:${C.red}">${pct(m.dd[i])}</b>`) + tipRow('Record high', `${lvl(m.v[a])} · ${fmtDate(m.t[a])}`) + (m.dd[i]<0? tipRow('Time since record', ((m.t[i]-m.t[a])/YEAR).toFixed(1)+' yrs') : '') + '</table>'; }}),
+    series:[lineS('dd','Below record', m.t.map((t,i)=>[t, m.dd[i]*100]), C.red, {lineStyle:{width:1.3,color:C.red}, areaStyle:{color:hexA(C.red,.45)}, markArea:{silent:true,data:recAreas(t0,t1)}, markLine:{silent:true,symbol:['none','none'],data:eventLines(t0,t1)}})]
+  });
+}
+function ddDetail(m){
+  const eps=ddEpisodes(m,S.ddThr/100).reverse(), L=m.n-1;
+  const rows=eps.map(e=>{ const wTr=(m.t[e.tr]-m.t[e.pk])/YEAR, wRec=e.rec!=null? (m.t[e.rec]-m.t[e.pk])/YEAR : null;
+    return `<tr data-a="${m.t[e.pk]}" data-b="${e.rec!=null? m.t[e.rec] : m.t[L]}"><td>${fmtDate(m.t[e.pk])}</td><td>${fmtDate(m.t[e.tr])}</td><td><span class="bar" style="width:${Math.round(-e.depth*110)}px"></span>${pct(e.depth)}</td><td>${wTr.toFixed(1)} yrs</td><td>${e.rec!=null? fmtDate(m.t[e.rec]) : 'Not yet'}</td><td>${wRec!=null? wRec.toFixed(1)+' yrs' : ((m.t[L]-m.t[e.pk])/YEAR).toFixed(1)+' yrs so far'}</td></tr>`; }).join('');
+  return `<h2>Every fall of ${S.ddThr}% or more</h2><p class="sub">${seriesLabel(m)}. Click a row to zoom the chart to that fall and its recovery.</p>
+  <div class="tscroll"><table class="t click"><thead><tr><th>Record high</th><th>Bottom</th><th>Fall</th><th>High → bottom</th><th>Back at record</th><th>Total time</th></tr></thead><tbody>${rows || '<tr><td colspan="6">None.</td></tr>'}</tbody></table></div>`;
+}
+
+/* ---------- view: rolling ---------- */
+let rollRef=0;
+function rolling(m,N){ const out=[]; for(let i=0;i<m.n;i++){ const tg=m.t[i]-N*YEAR; if (tg<m.t[0]-15*DAY) continue; const j=nearest(m.t,tg); if (Math.abs(m.t[j]-tg)>40*DAY) continue; out.push([m.t[i], (Math.pow(m.v[i]/m.v[j], YEAR/(m.t[i]-m.t[j]))-1)*100, j]); } return out; }
+function rollOpt(m){
+  const [t0,t1]=fullSpan(m), {left,right,top}=layoutLR(), data=rolling(m,S.roll); rollRef=m.cagrAt(m.t[m.n-1])*100; const cur=data[data.length-1];
+  return Object.assign(baseOpt(), {
+    title:[titleBlock(`${m.s.name}: Rolling ${S.roll}-Year Return (per year)`, `Latest ${cur? cur[1].toFixed(1)+'%/yr' : '—'}   ·   Trend expected ${rollRef.toFixed(1)}%/yr`)],
+    legend: legendBox([LI(`${S.roll}-year return`,'line'), LI('Trend expected','dash'), LI('Lost money','box')], left+12, top+10, {itemHeight:10}),
+    grid:gridBox({left,right,top,bottom:84}), xAxis:timeAxis(0,true,''), yAxis:valAxis(0, v=>v.toFixed(0)+'%', {name: FS()<14? '' : 'Return per year'}), dataZoom:zoomers([0]),
+    tooltip:Object.assign(baseOpt().tooltip,{formatter:p=>{ const q=p.find(x=>x.seriesId==='roll'); if(!q) return ''; const [T,val,j]=q.data, i=nearest(m.t,T);
+      const e=(Math.pow(m.trend[i]/m.trend[j], YEAR/(m.t[i]-m.t[j]))-1)*100;
+      return tipHead(`${S.roll} years ending ${fmtDate(T)}`) + tipRow('Started', fmtDate(m.t[j])) + tipRow('Actual', `<b style="color:${val>=0?C.blue:C.red}">${val>=0?'+':''}${val.toFixed(1)}%/yr</b>`) + tipRow('Trend expected', e.toFixed(1)+'%/yr') + tipRow('Difference', `<span style="color:${val-e>=0?C.green:C.red}">${(val-e>=0?'+':'')+(val-e).toFixed(1)} pts/yr</span>`) + tipRow('Level', `${lvl(m.v[j])} → ${lvl(m.v[i])}`) + '</table>'; }}),
+    series:[
+      lineS('rneg','Lost money', data.map(p=>[p[0], Math.min(0,p[1])]), C.red, {lineStyle:{width:0}, areaStyle:{color:hexA(C.red,.45)}, z:1, tooltip:{show:false}}),
+      lineS('roll', `${S.roll}-year return`, data, C.blue, {lineStyle:{width:2, color:C.blue}, markArea:{silent:true,data:recAreas(t0,t1)},
+        markLine:{silent:true, symbol:['none','none'], data:[{yAxis:0, lineStyle:{color:'#000',type:'solid',width:1.5}, label:{show:false}}]}}),
+      lineS('rtr','Trend expected', data.map(p=>[p[0], rollRef]), C.red, {lineStyle:{width:2.5,color:C.red,type:[8,5]}, z:4})
+    ]
+  });
+}
+
+/* ---------- view: annual ---------- */
+let annualRows=[];
+function annual(m){ const out=[]; let prevI=null; for(let i=0;i<m.n;i++){ const y=new Date(m.t[i]).getUTCFullYear(); const last=i===m.n-1 || new Date(m.t[i+1]).getUTCFullYear()!==y; if (!last) continue;
+  if (prevI!=null) out.push({y, i, r:m.v[i]/m.v[prevI]-1, e:m.trend[i]/m.trend[prevI]-1, gap:m.gap[i], ytd: i===m.n-1 && new Date(m.t[i]).getUTCMonth()<11}); prevI=i; } return out; }
+function annualOpt(m){
+  const [a,b]=curRange(m), ya=new Date(a).getUTCFullYear(), yb=new Date(b).getUTCFullYear(), {left,right,top}=layoutLR();
+  annualRows=annual(m).filter(r=>r.y>=ya && r.y<=yb); const many=annualRows.length>45;
+  const full=annualRows.filter(r=>!r.ytd), up=full.filter(r=>r.r>0).length;
+  return Object.assign(baseOpt(), {
+    title:[titleBlock(`${m.s.name}: Calendar-Year Returns vs Trend`, `${full.length} full years   ·   ${Math.round(up/Math.max(1,full.length)*100)}% were up   ·   ${Math.round(full.filter(r=>r.r>r.e).length/Math.max(1,full.length)*100)}% beat the trend`)],
+    legend: legendBox([LI('Actual return','box'), LI('Trend expected','dash')], left+12, top+10, {itemHeight:10}),
+    grid:gridBox({left,right,top,bottom: many? 84 : 52}),
+    xAxis:{type:'category', data:annualRows.map(r=>r.ytd? r.y+' YTD' : String(r.y)), axisLine:{show:false}, axisTick:{show:false}, splitLine:{show:false}, axisLabel:{color:C.ink, fontFamily:C.ui, fontSize:FS(), hideOverlap:true}},
+    yAxis:valAxis(0, v=>Math.round(v)+'%', {name: FS()<14? '' : 'Return'}),
+    dataZoom: many? [{type:'inside', moveOnMouseMove:!TOUCH, moveOnTouch:false},{type:'slider', bottom:8, height:30, borderColor:'#cfd4da', backgroundColor:'#f6f7f9', fillerColor:'rgba(31,119,180,0.14)', textStyle:{color:C.ink2,fontSize:12}, handleStyle:{color:'#fff',borderColor:'#6b7280'}, showDataShadow:false, brushSelect:false}] : [],
+    tooltip:Object.assign(baseOpt().tooltip,{axisPointer:{type:'shadow', shadowStyle:{color:'rgba(0,0,0,0.06)'}}, formatter:p=>{ const r=annualRows[p[0].dataIndex]; if(!r) return '';
+      return tipHead(`${r.y}${r.ytd?' (so far)':''}`) + tipRow('Actual', `<b style="color:${r.r>=0?C.blue:C.red}">${pct(r.r)}</b>`) + tipRow('Trend expected', pct(r.e)) + tipRow('Actual − expected', `<span style="color:${r.r-r.e>=0?C.green:C.red}">${(r.r-r.e>=0?'+':'')+((r.r-r.e)*100).toFixed(1)} pts</span>`) + tipRow('Year-end level', lvl(m.v[r.i])) + (r.i>=m.ts? tipRow('Gap to trend', pct(r.gap)) : '') + '</table>'; }}),
+    series:[
+      {id:'yr', name:'Actual return', type:'bar', itemStyle:{color:C.blue}, data:annualRows.map(r=>({value:+(r.r*100).toFixed(2), itemStyle:{color:r.r>=0?C.blue:C.red, opacity:r.ytd?.5:1}})), barMaxWidth:28, barCategoryGap:'20%',
+        markLine:{silent:true, symbol:['none','none'], data:[{yAxis:0, lineStyle:{color:'#000',type:'solid',width:1.5}, label:{show:false}}]}},
+      {id:'exp', name:'Trend expected', type:'line', data:annualRows.map(r=>+(r.e*100).toFixed(2)), symbol:'none', lineStyle:{color:C.red, width:2.5, type:[8,5]}, itemStyle:{color:C.red}, z:5}
+    ]
+  });
+}
+
+/* ---------- view: compare ---------- */
+let cmpModels={};
+function cmpOpt(){
+  const keys=['spx','ixic','ndx'].filter(k=>S.cmpShow[k]); cmpModels={}; keys.forEach(k=>cmpModels[k]=model(k,'price'));
+  const lastT=Math.max(...keys.map(k=>cmpModels[k].t[cmpModels[k].n-1]));
+  const base=S.range? S.range[0] : Math.max(...keys.map(k=>cmpModels[k].t[0]));
+  const {left,right,top}=layoutLR(); const series=[]; let fmt, title, yname;
+  if (S.cmpMode==='rebased'){
+    for(const k of keys){ const m=cmpModels[k]; const b=lowerBound(m.t,base); if (b>=m.n) continue; const b0=m.v[b]; series.push(lineS(k, m.s.name, m.t.map((t,i)=>[t, i<b? null : tf(m.v[i]/b0*100)]), IDX_COL[k])); }
+    fmt=v=>axisNum(S.scale==='log'? Math.pow(10,v) : v); title=`Growth of 100 from ${fmtDate(base)}`; yname='Value of 100';
+  } else if (S.cmpMode==='gap'){
+    for(const k of keys){ const m=cmpModels[k]; series.push(lineS(k, m.s.name, m.t.map((t,i)=>[t, i<m.ts? null : m.gap[i]*100]), IDX_COL[k])); }
+    if (series[0]) series[0].markLine={silent:true,symbol:['none','none'],data:[{yAxis:0,lineStyle:{color:'#000',type:'solid',width:1.5},label:{show:false}}]};
+    fmt=v=>(v>0?'+':'')+Math.round(v)+'%'; title='Each Index Above / Below Its Own Trend'; yname='% vs own trend';
+  } else {
+    const sp=model('spx','price'), mp=new Map(sp.s.d.map((d,i)=>[d, sp.v[i]]));
+    for(const k of keys.filter(k=>k!=='spx')){ const m=cmpModels[k]; const out=[]; let b0=null;
+      for(let i=0;i<m.n;i++){ if (m.t[i]<base) continue; const s=mp.get(m.s.d[i]); if (s==null) continue; const r=m.v[i]/s; if (b0==null) b0=r; out.push([m.t[i], r/b0*100]); }
+      series.push(lineS(k, `${m.s.name} ÷ S&P 500`, out, IDX_COL[k])); }
+    if (series[0]) series[0].markLine={silent:true,symbol:['none','none'],data:[{yAxis:100,lineStyle:{color:'#000',type:'solid',width:1.5},label:{show:false}}]};
+    fmt=v=>Math.round(v); title='Nasdaq Relative to the S&P 500 (rising = Nasdaq ahead)'; yname='Relative, start = 100';
+  }
+  const t0=Math.min(...keys.map(k=>cmpModels[k].t[0]));
+  if (series[0]) series[0].markArea={silent:true,data:recAreas(t0,lastT)};
+  return Object.assign(baseOpt(), {
+    title:[titleBlock(title, 'Price only (no dividends) for all three so they compare like for like')],
+    legend: legendBox(series.map(s=>s.name), left+12, top+10),
+    grid:gridBox({left,right,top,bottom:84}), xAxis:timeAxis(0,true,''), yAxis:valAxis(0, fmt, {name: FS()<14? '' : yname}), dataZoom:zoomers([0]),
+    tooltip:Object.assign(baseOpt().tooltip,{formatter:p=>{ if(!p.length) return ''; const T=p[0].value[0]; let h=tipHead(fmtDate(T));
+      for (const q of p){ if (q.value[1]==null) continue; const m=cmpModels[q.seriesId]; const i=nearest(m.t,T); const v=S.cmpMode==='rebased'? (S.scale==='log'? Math.pow(10,q.value[1]) : q.value[1]) : q.value[1];
+        const txt = S.cmpMode==='rebased'? `${lvl(m.v[i])} · ${pct(v/100-1,0)}` : S.cmpMode==='gap'? pct(v/100) : `${v.toFixed(1)} (${pct(v/100-1)})`;
+        h+=tipRow(`<span style="color:${q.color}">■</span> ${m.s.name}`, txt); }
+      return h+'</table>'; }}),
+    series
+  });
+}
+
+/* ---------- view: analogs ---------- */
+let analogPts=[];
+function analogData(m,Hy){ const [a,b]=curRange(m), out=[]; for(let i=m.ts;i<m.n;i++){ if (m.t[i]<a || m.t[i]>b) continue; const tg=m.t[i]+Hy*YEAR, j=lowerBound(m.t,tg); if (j>=m.n || m.t[j]-tg>40*DAY) continue; out.push([m.gap[i]*100, (Math.pow(m.v[j]/m.v[i], YEAR/(m.t[j]-m.t[i]))-1)*100, i, j]); } return out; }
+function analogStats(m){ const g=m.gap[m.n-1]*100, near=analogPts.filter(p=>Math.abs(p[0]-g)<=5).map(p=>p[1]).sort((a,b)=>a-b), all=analogPts.map(p=>p[1]).sort((a,b)=>a-b);
+  const n=analogPts.length; let mx=0,my=0; analogPts.forEach(p=>{mx+=p[0];my+=p[1];}); mx/=n; my/=n; let sxy=0,sxx=0,syy=0; analogPts.forEach(p=>{sxy+=(p[0]-mx)*(p[1]-my); sxx+=(p[0]-mx)**2; syy+=(p[1]-my)**2;});
+  return {g, near, all, r:sxy/Math.sqrt(sxx*syy)}; }
+function analogOpt(m){
+  analogPts=analogData(m,S.horizon); const g=m.gap[m.n-1]*100, {left,right,top}=layoutLR();
+  if (!analogPts.length) return Object.assign(baseOpt(), {xAxis:{show:false}, yAxis:{show:false}, series:[], graphic:{type:'text', left:'center', top:'middle', style:{text:`No start dates in this range have ${S.horizon} years of history after them.\nPick a longer time range or a shorter look-ahead.`, fill:C.ink2, font:`16px ${C.ui}`, align:'center', lineHeight:26}}});
+  const xs=analogPts.map(p=>p[0]), lo=Math.floor(Math.min(...xs,g)/10)*10, hi=Math.ceil(Math.max(...xs,g)/10)*10;
+  const med=[]; for(let b=Math.floor(lo/5)*5;b<hi;b+=5){ const ys=analogPts.filter(p=>p[0]>=b&&p[0]<b+5).map(p=>p[1]).sort((a,c)=>a-c); if (ys.length>=8) med.push([b+2.5, quantile(ys,.5)]); }
+  const st=analogStats(m);
+  return Object.assign(baseOpt(), {
+    title:[titleBlock(`${m.s.name}: Gap to Trend vs Return Over the Next ${S.horizon} Years`, `Today's gap ${pct(g/100)}   ·   Past weeks with a similar gap returned a median ${st.near.length? quantile(st.near,.5).toFixed(1)+'%/yr' : '—'}`)],
+    legend: legendBox([LI('One week','circle'), LI('Median by gap','line')], 'auto', top+10, {right:right+12, left:null, itemHeight:10}),
+    grid:gridBox({left,right,top,bottom:62}),
+    xAxis:{type:'value', name:'Gap to trend at the start', nameLocation:'middle', nameGap:34, nameTextStyle:{color:C.ink2,fontSize:FS()}, axisLine:{show:false}, axisTick:{lineStyle:{color:C.frame}}, splitLine:{lineStyle:{color:C.grid}}, axisLabel:{color:C.ink,fontSize:FS(),formatter:v=>(v>0?'+':'')+v+'%'}, min:lo, max:hi},
+    yAxis:valAxis(0, v=>v.toFixed(0)+'%', {name: FS()<14? '' : `Next ${S.horizon} yrs, per year`}),
+    tooltip:Object.assign(baseOpt().tooltip,{trigger:'item', formatter:q=>{ if (q.seriesId==='med') return `Gaps ${(q.value[0]-2.5).toFixed(0)}% to ${(q.value[0]+2.5).toFixed(0)}%: median <b>${q.value[1].toFixed(1)}%/yr</b>`;
+      const [x,y,i,j]=q.value; return tipHead(fmtDate(m.t[i])) + tipRow('Gap to trend then', pct(x/100)) + tipRow(`Next ${S.horizon} yrs`, `<b style="color:${y>=0?C.blue:C.red}">${y>=0?'+':''}${y.toFixed(1)}%/yr</b>`) + tipRow('Level', `${lvl(m.v[i])} → ${lvl(m.v[j])}`) + '</table>'; }}),
+    series:[
+      {id:'pts', name:'One week', type:'scatter', data:analogPts, symbolSize:6, itemStyle:{color:hexA(C.blue,.35)}, emphasis:{itemStyle:{color:C.blue, borderColor:'#fff', borderWidth:2}, scale:2},
+        markLine:{silent:true, symbol:['none','none'], data:[{xAxis:g, lineStyle:{color:C.purple,width:2.5,type:'solid'}, label:{show:true, formatter:`Today ${pct(g/100,0)}`, color:C.purple, fontWeight:700, fontSize:FS(), position:'insideEndTop'}}, {yAxis:0, lineStyle:{color:'#000',type:'solid',width:1.5}, label:{show:false}}]}},
+      {id:'med', name:'Median by gap', type:'line', data:med, symbol:'circle', symbolSize:9, lineStyle:{color:C.orange,width:3}, itemStyle:{color:C.orange, borderColor:'#fff', borderWidth:2}, z:6}
+    ]
+  });
+}
+function analogDetail(m){
+  const st=analogStats(m), edges=[-Infinity,-40,-25,-10,0,10,25,40,60,Infinity], rows=[];
+  for(let k=0;k<edges.length-1;k++){ const a=edges[k], b=edges[k+1]; const ys=analogPts.filter(p=>p[0]>=a&&p[0]<b).map(p=>p[1]).sort((x,y)=>x-y); if(!ys.length) continue;
+    const lab=a===-Infinity? `below ${b}%` : b===Infinity? `above +${a}%` : `${a>0?'+':''}${a}% to ${b>0?'+':''}${b}%`, cur=st.g>=a && st.g<b;
+    rows.push(`<tr class="${cur?'cur':''}"><td>${lab}${cur?' ← today':''}</td><td>${ys.length}</td><td>${quantile(ys,.5).toFixed(1)}%</td><td>${quantile(ys,.1).toFixed(1)}%</td><td>${quantile(ys,.9).toFixed(1)}%</td><td>${Math.round(ys.filter(y=>y<0).length/ys.length*100)}%</td></tr>`); }
+  return `<h2>Next-${S.horizon}-year returns, grouped by the gap at the start</h2><p class="sub">Start dates inside the selected time range. Weekly windows overlap, so the number of truly separate periods is much smaller than the week counts.</p>
+  <div class="tscroll"><table class="t"><thead><tr><th>Gap to trend</th><th>Weeks</th><th>Median per yr</th><th>Worst 10%</th><th>Best 10%</th><th>Lost money</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+}
+
+/* ---------- stats under the chart ---------- */
+const stat = (lab, val, note='', c='', hero=false) => `<div class="stat${hero?' hero':''}"><span class="lab">${lab}</span><span class="val ${c}">${val}</span>${note? `<span class="note">${note}</span>` : ''}</div>`;
+function renderStats(){
+  const m=M, view=VIEWS[S.view].id, el=$('#statsec'); let h=''; const [i0,i1]=rangeIdx(m);
+  if (view==='trend' && S.A!=null){
+    const a=S.A, b=S.B;
+    h += `<div class="pinned"><div class="head"><h2>Pinned ${b!=null? 'A → B' : 'point A'}</h2><button class="btn" id="clearPins">Clear pins</button></div>`;
+    if (b==null) h += `<p class="sub">A is ${fmtDate(m.t[a])} at ${lvl(m.v[a])}. Click a second date on the chart to compare.</p>`;
+    else { const st=rangeStats(m,a,b);
+      h += `<p class="sub">${fmtDate(m.t[a])} → ${fmtDate(m.t[b])} · ${st.yrs.toFixed(1)} years</p><div class="stats">`
+        + stat('Actual return', pct(st.cagr,1,false)+'/yr', pct(st.tot,0)+' in total', cls(st.cagr), true)
+        + stat('Trend expected', pct(st.exp,1,false)+'/yr', pct(m.trend[b]/m.trend[a]-1,0)+' in total', '', true)
+        + stat('Actual − expected', ppy(st.excess), '', cls(st.excess), true)
+        + stat('Level', `${axisNum(m.v[a])} → ${axisNum(m.v[b])}`)
+        + stat('Gap to trend', `${pct(st.gap0,0)} → ${pct(st.gap1,0)}`)
+        + stat('Worst fall in between', pct(st.mdd), '', 'dn') + '</div>'; }
+    h += '</div>';
+  }
+  if (view==='trend' || view==='dd'){
+    const st=rangeStats(m,i0,i1);
+    h += `<h2>Visible period: actual vs expected</h2><p class="sub">${fmtDate(m.t[i0])} → ${fmtDate(m.t[i1])} · ${st.yrs.toFixed(1)} years · zoom or pick a range to change it</p><div class="stats">`
+      + stat('Actual return', pct(st.cagr,1,false)+'/yr', pct(st.tot,0)+' in total', cls(st.cagr), true)
+      + stat('Trend expected', pct(st.exp,1,false)+'/yr', 'what the trend line implies', '', true)
+      + stat('Actual − expected', ppy(st.excess), st.excess>=0? 'beat the trend' : 'fell short of the trend', cls(st.excess), true)
+      + stat('Gap at start → end', `${pct(st.gap0,0)} → ${pct(st.gap1,0)}`)
+      + stat('Weeks above trend', isFinite(st.above)? Math.round(st.above*100)+'%' : '—')
+      + stat('Worst fall', pct(st.mdd), `${iso(m.t[st.mddPk]).slice(0,7)} → ${iso(m.t[st.mddTr]).slice(0,7)}`, 'dn')
+      + stat('Volatility', isFinite(st.vol)? (st.vol*100).toFixed(1)+'%/yr' : '—')
+      + stat('Best week', st.bI>=0? pct(st.best) : '—', st.bI>=0? fmtDate(m.t[st.bI]) : '', 'up')
+      + stat('Worst week', st.wI>=0? pct(st.worst) : '—', st.wI>=0? fmtDate(m.t[st.wI]) : '', 'dn') + '</div>';
+  }
+  if (view==='roll'){
+    const data=rolling(m,S.roll), [a,b]=curRange(m), vis=data.filter(p=>p[0]>=a&&p[0]<=b), ys=vis.map(p=>p[1]).sort((x,y)=>x-y), cur=data[data.length-1];
+    const best=vis.reduce((x,p)=>p[1]>x[1]?p:x,[0,-Infinity]), worst=vis.reduce((x,p)=>p[1]<x[1]?p:x,[0,Infinity]);
+    h += `<h2>${S.roll}-year returns in the visible period</h2><div class="stats">`
+      + stat('Latest', cur? cur[1].toFixed(1)+'%/yr' : '—', '', cur? cls(cur[1]) : '', true) + stat('Trend expected', rollRef.toFixed(1)+'%/yr', '', '', true)
+      + stat('Median', ys.length? quantile(ys,.5).toFixed(1)+'%/yr' : '—') + stat('Middle 80%', ys.length? `${quantile(ys,.1).toFixed(0)} to ${quantile(ys,.9).toFixed(0)}%` : '—')
+      + stat('Lost money', ys.length? Math.round(ys.filter(y=>y<0).length/ys.length*100)+'%' : '—', 'of all windows') + stat('Beat the trend', ys.length? Math.round(ys.filter(y=>y>rollRef).length/ys.length*100)+'%' : '—', 'of all windows')
+      + stat('Best', isFinite(best[1])? best[1].toFixed(1)+'%/yr' : '—', isFinite(best[1])? 'ending '+iso(best[0]).slice(0,7) : '', 'up') + stat('Worst', isFinite(worst[1])? worst[1].toFixed(1)+'%/yr' : '—', isFinite(worst[1])? 'ending '+iso(worst[0]).slice(0,7) : '', 'dn') + '</div>';
+  }
+  if (view==='annual'){
+    const r=annualRows.filter(x=>!x.ytd), ys=r.map(x=>x.r).sort((a,b)=>a-b), avg=ys.reduce((a,b)=>a+b,0)/Math.max(1,ys.length);
+    const best=r.reduce((a,x)=>!a||x.r>a.r?x:a,null), worst=r.reduce((a,x)=>!a||x.r<a.r?x:a,null), ytd=annualRows.find(x=>x.ytd);
+    h += `<h2>${r.length} full years in the selected range</h2><div class="stats">`
+      + stat('Average year', pct(avg), '', cls(avg), true) + stat('Median year', pct(quantile(ys,.5)), '', '', true)
+      + (ytd? stat(`${ytd.y} so far`, pct(ytd.r), `trend pace ${pct(ytd.e)}`, cls(ytd.r)) : '')
+      + stat('Up years', Math.round(ys.filter(y=>y>0).length/Math.max(1,ys.length)*100)+'%') + stat('Beat the trend', Math.round(r.filter(x=>x.r>x.e).length/Math.max(1,r.length)*100)+'%')
+      + stat('Down 10% or more', r.filter(x=>x.r<=-0.1).length+' years') + stat('Best year', best? pct(best.r) : '—', best? String(best.y) : '', 'up') + stat('Worst year', worst? pct(worst.r) : '—', worst? String(worst.y) : '', 'dn') + '</div>';
+  }
+  if (view==='cmp'){
+    h += `<h2>Visible period, side by side</h2><div class="tscroll"><table class="t"><thead><tr><th>Index</th><th>Return per yr</th><th>Total</th><th>Worst fall</th><th>Volatility</th><th>Return ÷ volatility</th><th>Gap to own trend now</th></tr></thead><tbody>`;
+    for (const k of Object.keys(cmpModels)){ const m2=cmpModels[k]; const [a,b]=curRange(m2); const j0=lowerBound(m2.t,a), j1=Math.min(m2.n-1,lowerBound(m2.t,b+1)-1); if (j0>=m2.n||j1<=j0) continue; const st=rangeStats(m2,j0,j1);
+      h += `<tr><td style="font-family:${C.ui};font-weight:600"><span style="display:inline-block;width:14px;height:4px;border-radius:2px;background:${IDX_COL[k]};vertical-align:middle;margin-right:8px"></span>${m2.s.name}</td><td class="${cls(st.cagr)}">${pct(st.cagr,1,false)}</td><td>${pct(st.tot,0)}</td><td class="dn">${pct(st.mdd)}</td><td>${(st.vol*100).toFixed(1)}%</td><td>${(st.cagr/st.vol).toFixed(2)}</td><td class="${cls(m2.gap[m2.n-1])}">${pct(m2.gap[m2.n-1])}</td></tr>`; }
+    h += `</tbody></table></div>`;
+  }
+  if (view==='analog'){
+    if (!analogPts.length) h += `<p class="sub">Nothing to summarise for this range.</p>`;
+    else { const st=analogStats(m), nq=st.near;
+      h += `<h2>When the gap was close to today's (${pct(st.g/100,0)} ± 5 points)</h2><div class="stats">`
+        + stat(`Median next ${S.horizon} yrs`, nq.length? quantile(nq,.5).toFixed(1)+'%/yr' : '—', `${nq.length} matching weeks`, nq.length? cls(quantile(nq,.5)) : '', true)
+        + stat('All weeks', quantile(st.all,.5).toFixed(1)+'%/yr', 'median, for comparison', '', true)
+        + stat('Middle 80%', nq.length? `${quantile(nq,.1).toFixed(1)} to ${quantile(nq,.9).toFixed(1)}%` : '—')
+        + stat('Lost money', nq.length? Math.round(nq.filter(y=>y<0).length/nq.length*100)+'%' : '—', 'of matching weeks')
+        + stat('Correlation', isFinite(st.r)? st.r.toFixed(2) : '—', st.r<0? 'bigger gap → lower later returns' : 'gap vs later return') + '</div>'; }
+  }
+  el.innerHTML = h;
+  const cp=$('#clearPins'); if (cp) cp.onclick=()=>{ S.A=S.B=null; render(); };
+}
+
+/* ---------- view controls & detail ---------- */
+function renderViewCtl(){
+  const v=VIEWS[S.view].id, m=M; let vc='';
+  if (v==='roll') vc=`<span class="lab">Window</span><div class="seg" id="rollSeg">${[1,3,5,10,20].map(n=>`<button data-n="${n}" aria-pressed="${S.roll===n}">${n} yr</button>`).join('')}</div>`;
+  if (v==='analog') vc=`<span class="lab">Look ahead</span><div class="seg" id="horSeg">${[1,3,5,10,15,20].map(n=>`<button data-n="${n}" aria-pressed="${S.horizon===n}">${n} yr</button>`).join('')}</div>`;
+  if (v==='dd') vc=`<span class="lab">List falls of at least</span><div class="seg" id="thrSeg">${[10,20,30,40].map(n=>`<button data-n="${n}" aria-pressed="${S.ddThr===n}">${n}%</button>`).join('')}</div>`;
+  if (v==='cmp') vc=`<div class="seg" id="cmpModeSeg">${[['rebased','Growth of 100'],['gap','Gap to trend'],['ratio','Nasdaq ÷ S&P']].map(([k,l])=>`<button data-m="${k}" aria-pressed="${S.cmpMode===k}">${l}</button>`).join('')}</div>`
+    + ['spx','ixic','ndx'].map(k=>`<label class="check"><input type="checkbox" data-c="${k}" ${S.cmpShow[k]?'checked':''}><span style="display:inline-block;width:16px;height:4px;border-radius:2px;background:${IDX_COL[k]}"></span>${D.series[k].name}</label>`).join('');
+  const box=$('#viewctl'); box.innerHTML=vc; box.hidden=!vc;
+  const bind=(sel,fn)=>$$(sel).forEach(b=>b.onclick=()=>fn(b));
+  bind('#rollSeg button', b=>{ S.roll=+b.dataset.n; render(); });
+  bind('#horSeg button', b=>{ S.horizon=+b.dataset.n; render(); });
+  bind('#thrSeg button', b=>{ S.ddThr=+b.dataset.n; render(); });
+  bind('#cmpModeSeg button', b=>{ S.cmpMode=b.dataset.m; render(); });
+  $$('#viewctl input[data-c]').forEach(c=>c.onchange=()=>{ S.cmpShow[c.dataset.c]=c.checked; if (!Object.values(S.cmpShow).some(Boolean)){ S.cmpShow[c.dataset.c]=true; c.checked=true; } render(); });
+  $('#zoomHint').textContent = v==='trend'? 'Scroll or drag the slider to zoom · click the chart to pin A, then B' : isTime(v)? 'Scroll or drag the slider to zoom' : 'Choose the period with the buttons or dates';
+  const det=$('#detail'); det.hidden=!(v==='dd'||v==='analog');
+  if (v==='dd'){ det.innerHTML=ddDetail(m); $$('#detail tbody tr[data-a]').forEach(tr=>tr.onclick=()=>{ const a=+tr.dataset.a, b=+tr.dataset.b, pad=(b-a)*0.25+90*DAY; setRange([a-pad,b+pad]); $('#chartcard').scrollIntoView({behavior:'smooth', block:'start'}); }); }
+  if (v==='analog') det.innerHTML=analogDetail(m);
+}
+
+/* ---------- controls ---------- */
+function syncControls(){
+  const hasTR=!!D.series[S.idx].tr; $('#basisSeg button[data-v="tr"]').disabled=!hasTR;
+  $$('#basisSeg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===effBasis(S.idx)));
+  $$('#measureSeg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===S.measure));
+  $$('#scaleSeg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===S.scale));
+  $$('#sizeSeg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.v===S.size));
+  $('#chartcard').classList.toggle('size-normal', S.size==='normal');
+  $('#more').hidden=!S.more; $('#moreBtn').setAttribute('aria-expanded', S.more);
+  $('#model').value=S.model; $('#fixedWrap').hidden=S.model!=='fixed'; $('#fixed').value=S.fixed;
+  $('#fitFrom').value=S.fitFrom??''; $('#fitTo').value=S.fitTo??'';
+  $('#optGap').checked=S.gapPanel; $('#optBands').checked=S.bands; $('#optRec').checked=S.rec; $('#optEvents').checked=S.events; $('#optProj').checked=S.proj; $('#optExt').checked=S.extend;
+  $('#tabs').innerHTML=VIEWS.map((v,i)=>`<button class="tab" role="tab" aria-selected="${i===S.view}" data-i="${i}">${v.name}</button>`).join('');
+  $$('#tabs .tab').forEach(b=>b.onclick=()=>setView(+b.dataset.i));
+  syncRangeUI();
+}
+function syncRangeUI(){
+  const m=M, [a,b]=curRange(m), full=fullSpan(m), lastT=m.t[m.n-1], span=(b-a)/YEAR;
+  $('#dFrom').value=iso(a); $('#dTo').value=iso(Math.min(b,full[1])); $('#dFrom').min=iso(full[0]); $('#dTo').max=iso(full[1]);
+  $$('#rangeSeg button').forEach(btn=>{ const y=+btn.dataset.y; const on = y===0? (!S.range || (a<=full[0]+DAY && b>=full[1]-DAY)) : Math.abs(span-y)<0.08 && Math.abs(Math.min(b,lastT)-lastT)<10*DAY; btn.setAttribute('aria-pressed', on); });
+}
+function setRange(r){
+  S.range=r; save(); const v=VIEWS[S.view].id;
+  if (isTime(v) && chart){ const full=fullSpan(M); chart.dispatchAction({type:'dataZoom', startValue:r? r[0] : full[0], endValue:r? r[1] : full[1]}); if (v==='cmp') render(); }
+  else render();
+  syncRangeUI();
+}
+function setView(i){ S.view=(i+VIEWS.length)%VIEWS.length; save(); render(); }
+
+/* ---------- render ---------- */
+function render(){
+  clearTimeout(zoomT); M=model(S.idx); syncControls(); renderNumbers();
+  const v=VIEWS[S.view].id; H.h=$('#chart').clientHeight;
+  if (v==='cmp') cmpOpt();
+  renderViewCtl();
+  const opt = v==='trend'? trendOpt(M) : v==='dd'? ddOpt(M) : v==='roll'? rollOpt(M) : v==='annual'? annualOpt(M) : v==='cmp'? cmpOpt() : analogOpt(M);
+  chart.setOption(opt, true);
+  if (isTime(v)){ const full=fullSpan(M); const a=S.range? Math.max(full[0],S.range[0]) : full[0], b=S.range? Math.min(full[1],S.range[1]) : full[1]; chart.dispatchAction({type:'dataZoom', startValue:a, endValue:b}); }
+  fitY(); renderStats(); renderIdeas(); save();
+}
+let zoomT;
+function onZoom(){
+  const opt=chart.getOption(), dz=opt.dataZoom && opt.dataZoom[0]; if (!dz) return; const v=VIEWS[S.view].id; if (!isTime(v)) return;
+  const full=fullSpan(M), a=dz.startValue, b=dz.endValue; if (a==null||b==null) return;
+  S.range=(a<=full[0]+DAY && b>=full[1]-DAY)? null : [a,b];
+  fitY(); clearTimeout(zoomT); zoomT=setTimeout(()=>{ if (VIEWS[S.view].id!==v) return; renderStats(); syncRangeUI(); save(); if (v==='cmp' && S.cmpMode!=='gap'){ const o=cmpOpt(); chart.setOption({series:o.series, title:o.title}); fitY(); } }, 120);
+}
+function onClick(e){
+  if (VIEWS[S.view].id!=='trend') return;
+  const px=[e.offsetX,e.offsetY]; if (!chart.containPixel({gridIndex:S.gapPanel? [0,1] : [0]}, px)) return;
+  const r=chart.convertFromPixel({gridIndex:0}, px), T=Array.isArray(r)? r[0] : r; if (T==null || !isFinite(T) || T>M.t[M.n-1]+DAY) return;
+  const i=nearest(M.t,T);
+  if (S.A==null || S.B!=null){ S.A=i; S.B=null; } else { if (i===S.A) return; S.B=i; if (S.B<S.A) [S.A,S.B]=[S.B,S.A]; }
+  const o=trendOpt(M); chart.setOption({series:o.series.filter(s=>['act','gpos'].includes(s.id)).map(s=>({id:s.id, markLine:s.markLine, markArea:s.markArea}))});
+  fitY(); renderStats();
+}
+
+/* ---------- ideas, csv, fullscreen ---------- */
+function renderIdeas(){
+  const ideas=(D.ideas||[]).slice().sort((a,b)=>a.date<b.date?1:-1);
+  const one=x=>`<div class="idea"><div class="when">Week of ${fmtDate(parseD(x.date))}</div><h3>${esc(x.title)}</h3><p>${esc(x.text)}</p></div>`;
+  $('#ideaNow').innerHTML=ideas.length? one(ideas[0]) : '<p>The first idea arrives with the next weekly refresh.</p>';
+  $('#ideaHist').hidden=ideas.length<2; $('#ideaList').innerHTML=ideas.slice(1).map(one).join('');
+}
+function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; ($('#chartcard').matches(':fullscreen')? $('#chartcard') : document.body).appendChild(t); setTimeout(()=>t.remove(),2200); }
+function copyCsv(){
+  const m=M, [i0,i1]=rangeIdx(m), lines=['date,close,trend,gap_pct,gap_sigma,below_high_pct'];
+  for(let i=i0;i<=i1;i++) lines.push(i<m.ts? [m.s.d[i], m.v[i], '', '', '', +(m.dd[i]*100).toFixed(3)].join(',') : [m.s.d[i], m.v[i], +m.trend[i].toFixed(4), +(m.gap[i]*100).toFixed(3), +m.z[i].toFixed(3), +(m.dd[i]*100).toFixed(3)].join(','));
+  const txt=lines.join('\n'), fallback=()=>{ $('#csvWrap').hidden=false; const b=$('#csvbox'); b.value=txt; b.focus(); b.select(); };
+  try { navigator.clipboard.writeText(txt).then(()=>{ toast(`Copied ${i1-i0+1} rows`); $('#csvWrap').hidden=true; }, fallback); } catch(e){ fallback(); }
+}
+function toggleFs(){
+  const card=$('#chartcard');
+  if (document.fullscreenElement){ document.exitFullscreen && document.exitFullscreen(); return; }
+  const p = card.requestFullscreen? card.requestFullscreen() : null;
+  if (p && p.catch) p.catch(()=>{ S.size='large'; render(); toast('Full screen is not available here, so the chart is set to Large'); });
+  else if (!p){ S.size='large'; render(); toast('Full screen is not available here, so the chart is set to Large'); }
+}
+
+/* ---------- wiring ---------- */
+function wire(){
+  const reset=()=>{ S.A=S.B=null; };
+  $$('#picker .pick').forEach(b=>b.onclick=()=>{ if (S.idx===b.dataset.k) return; S.idx=b.dataset.k; reset(); const f=fullSpan(model(S.idx)); if (S.range && S.range[1]<f[0]) S.range=null; render(); });
+  $$('#measureSeg button').forEach(b=>b.onclick=()=>{ S.measure=b.dataset.v; render(); });
+  $$('#basisSeg button').forEach(b=>b.onclick=()=>{ if (b.disabled) return; S.basis=b.dataset.v; render(); });
+  $$('#scaleSeg button').forEach(b=>b.onclick=()=>{ S.scale=b.dataset.v; render(); });
+  $$('#sizeSeg button').forEach(b=>b.onclick=()=>{ S.size=b.dataset.v; syncControls(); requestAnimationFrame(()=>{ chart.resize(); render(); }); });
+  $('#moreBtn').onclick=()=>{ S.more=!S.more; syncControls(); save(); };
+  $('#fsBtn').onclick=toggleFs;
+  document.addEventListener('fullscreenchange', ()=>{ $('#fsBtn span').textContent=document.fullscreenElement? 'Exit full screen' : 'Full screen'; setTimeout(()=>{ chart.resize(); render(); }, 60); });
+  $('#model').onchange=e=>{ S.model=e.target.value; render(); };
+  $('#fixed').onchange=e=>{ const v=parseFloat(e.target.value); if (isFinite(v)){ S.fixed=v; render(); } };
+  const yr=el=>{ const v=parseInt(el.value,10); return isFinite(v)? Math.min(2100,Math.max(1871,v)) : null; };
+  $('#fitFrom').onchange=e=>{ S.fitFrom=yr(e.target)??1871; if (S.fitTo && S.fitTo<S.fitFrom+10) S.fitTo=null; render(); };
+  $('#fitTo').onchange=e=>{ S.fitTo=yr(e.target); if (S.fitTo && S.fitTo<S.fitFrom+10) S.fitTo=S.fitFrom+10; render(); };
+  const opt=(id,key,after)=>$(id).onchange=e=>{ S[key]=e.target.checked; if (after) after(); render(); };
+  opt('#optGap','gapPanel'); opt('#optBands','bands'); opt('#optRec','rec'); opt('#optEvents','events'); opt('#optExt','extend');
+  opt('#optProj','proj',()=>{ if (!S.proj && S.range && S.range[1]>M.t[M.n-1]) S.range=null; });
+  $$('#rangeSeg button').forEach(b=>b.onclick=()=>{ const y=+b.dataset.y, last=M.t[M.n-1]; setRange(y? [last-y*YEAR, last] : null); });
+  const dates=()=>{ const a=$('#dFrom').value, b=$('#dTo').value; if (!a||!b) return; const ta=parseD(a), tb=parseD(b); if (tb<=ta) return; setRange([ta,tb]); };
+  $('#dFrom').onchange=dates; $('#dTo').onchange=dates;
+  $('#prevV').onclick=()=>setView(S.view-1); $('#nextV').onclick=()=>setView(S.view+1);
+  $('#copyCsv').onclick=copyCsv;
+  document.addEventListener('keydown', e=>{ if (e.target.closest('input,select,textarea')) return;
+    if (e.key==='ArrowRight'){ setView(S.view+1); e.preventDefault(); } else if (e.key==='ArrowLeft'){ setView(S.view-1); e.preventDefault(); }
+    else if (/^[1-6]$/.test(e.key)) setView(+e.key-1); else if (e.key==='Escape' && (S.A!=null)){ S.A=S.B=null; render(); } else if (e.key==='f' || e.key==='F') toggleFs(); });
+  let rt; window.addEventListener('resize', ()=>{ clearTimeout(rt); rt=setTimeout(()=>{ chart.resize(); render(); }, 150); });
+}
+/* ---------- live prices from eToro (the viewer's own connector) ---------- */
+/* Baked weekly history comes from the Monday refresh. Each time the page opens it asks the
+   viewer's eToro connector for recent daily closes and chains them onto that history:
+   S&P 500 <- SPX500 index (27), Nasdaq-100 <- NSDQ100 index (28), Nasdaq Composite <- ONEQ fund (10851). */
+const LIVE_SERVER = 'E-Toro AI', LIVE_TOOL = 'execute-read';
+const LIVE_SRC = [['spx', 27, 'S&P 500'], ['ndx', 28, 'Nasdaq-100'], ['ixic', 10851, 'Nasdaq Composite']];
+const LIVE = {state: 'idle', at: null, note: '', action: null};
+let BAKED = null, MCP, liveBusy = false, liveTimer = null;
+function snapshotBaked(){
+  BAKED = {};
+  for (const [k, s] of Object.entries(D.series)) BAKED[k] = {d: s.d.slice(), p: s.p.slice(), r: s.r.slice(), tr: s.tr? s.tr.slice() : null, rtr: s.rtr? s.rtr.slice() : null, last: s.last};
+}
+function fmtClock(t){
+  const d = new Date(t), today = new Date();
+  const hm = d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  return d.toDateString() === today.toDateString()? hm : d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}) + ' ' + hm;
+}
+function renderAsof(){
+  const el = $('#asof'); if (!el || !D) return;
+  el.innerHTML = `Data through <b>${fmtDate(parseD(D.series.spx.last))}</b> · <span class="live off">weekly closes, rebuilt ${esc(fmtClock(Date.parse(D.generated)))}</span>`;
+}
+function liveErrorCopy(e){
+  switch (e && e.code){
+    case 'needs_reauth': return {note: 'eToro needs reconnecting in Settings → Connectors · showing weekly data'};
+    case 'server_not_connected': case 'server_not_found': return {note: 'add the eToro connector in Settings → Connectors for live prices'};
+    case 'selection_required': return {note: 'choose which eToro connector to use when claude.ai asks'};
+    case 'not_in_manifest': return {note: 'eToro is turned off for this page', action: {label: 'Turn on', run: openLivePerms}};
+    case 'approval_required': return {note: 'live prices need your OK', action: {label: 'Get live prices', run: () => refreshLive(true)}};
+    case 'blocked_by_policy': return {note: 'your organization blocks this eToro tool · showing weekly data'};
+    case 'not_granted': case 'capability_disabled': case 'capability_removed': return {note: 'weekly data · live prices are not available in this view'};
+    case 'http': return {note: `eToro answered with an error (${e.status}) · showing weekly data`};
+    default: return {note: "eToro didn't answer · showing weekly data"};
+  }
+}
+async function openLivePerms(){
+  let p = null; try { p = window.claude && window.claude.use? await window.claude.use('permissions') : null; } catch(e) {}
+  if (!p){ LIVE.note = "turn eToro on in this page's Permissions menu"; LIVE.action = null; renderAsof(); return; }
+  try { await p.manage(); refreshLive(true); }
+  catch(e){ LIVE.note = "turn eToro on in this page's Permissions menu"; LIVE.action = null; renderAsof(); }
+}
+function parseCandles(payload){
+  let p = payload;
+  if (typeof p === 'string'){ try { p = JSON.parse(p); } catch(e){ return null; } }
+  if (!p || typeof p !== 'object') return null;
+  if (p.statusCode && p.statusCode !== 200) throw {code: 'http', status: p.statusCode};
+  let b = p.body !== undefined? p.body : p;
+  if (typeof b === 'string'){ try { b = JSON.parse(b); } catch(e){ return null; } }
+  const arr = b && b.candles && b.candles[0] && b.candles[0].candles;
+  if (!Array.isArray(arr)) return null;
+  return arr.map(c => ({d: String(c.fromDate || '').slice(0, 10), close: +c.close}))
+    .filter(c => /^\d{4}-\d\d-\d\d$/.test(c.d) && isFinite(c.close) && c.close > 0)
+    .filter(c => { const wd = new Date(c.d + 'T00:00:00Z').getUTCDay(); return wd >= 1 && wd <= 5; })   // index CFDs also trade at weekends: skip those
+    .sort((a, b) => a.d < b.d? -1 : a.d > b.d? 1 : 0);
+}
+const mondayOf = iso => { const t = parseD(iso); return t - ((new Date(t).getUTCDay() + 6) % 7) * DAY; };
+/* Chain the daily closes onto the baked weekly series. Returns true when it could be spliced. */
+function mergeLive(k, candles){
+  const b = BAKED[k], s = D.series[k]; if (!b || !s || !candles || !candles.length) return false;
+  const n = b.d.length; if (n < 3) return false;
+  const Lt = parseD(b.d[n - 1]);
+  // The last baked week is complete when it is a Friday and the data was built after that day's US close.
+  const complete = new Date(Lt).getUTCDay() === 5 && Date.parse(D.generated) > Lt + 21 * 3600e3;
+  const ai = complete? n - 1 : n - 2, aD = b.d[ai];
+  let anc = null; for (const c of candles){ if (c.d <= aD) anc = c; else break; }
+  if (!anc || parseD(aD) - parseD(anc.d) > 6 * DAY) return false;      // not enough history to splice
+  const later = candles.filter(c => c.d > aD && mondayOf(c.d) > mondayOf(aD));
+  const weeks = new Map(); for (const c of later) weeks.set(mondayOf(c.d), c);
+  const out = {d: b.d.slice(0, ai + 1), p: b.p.slice(0, ai + 1), r: b.r.slice(0, ai + 1), tr: b.tr? b.tr.slice(0, ai + 1) : null, rtr: b.rtr? b.rtr.slice(0, ai + 1) : null};
+  for (const c of [...weeks.values()]){
+    const f = c.close / anc.close; if (!(f > 0.4 && f < 2.5)) return false;   // guard against a bad quote
+    out.d.push(c.d); out.p.push(b.p[ai] * f); out.r.push(b.r[ai] * f);
+    if (out.tr) out.tr.push(b.tr[ai] * f); if (out.rtr) out.rtr.push(b.rtr[ai] * f);
+  }
+  if (out.d.length < n - (complete? 0 : 1)) return false;
+  s.d = out.d; s.p = out.p; s.r = out.r; if (out.tr){ s.tr = out.tr; s.rtr = out.rtr; }
+  s.last = out.d[out.d.length - 1] > b.last? out.d[out.d.length - 1] : b.last;
+  s.liveFrom = out.d.length > ai + 1? out.d[ai + 1] : null;
+  s.t = s.d.map(parseD); s.x = s.t.map(years);
+  return true;
+}
+async function getMcp(){
+  if (MCP !== undefined) return MCP;
+  try { MCP = window.claude && window.claude.use? await window.claude.use('mcp') : null; } catch(e){ MCP = null; }
+  return MCP;
+}
+async function fetchCandles(mcp, id, count, fresh){
+  const input = {path: `/api/v1/market-data/instruments/${id}/history/candles/desc/OneDay/${count}`};
+  const opts = {cache: fresh? {staleTime: 0, gcTime: 6 * 3600e3, refresh: true} : {staleTime: 120e3, gcTime: 6 * 3600e3}};
+  const res = await mcp.callTool(LIVE_SERVER, LIVE_TOOL, input, opts);
+  return parseCandles(res && res.payload !== undefined? res.payload : res);
+}
+async function fetchOnce(mcp, id, count, fresh){
+  try { return await fetchCandles(mcp, id, count, fresh); }
+  catch(e){
+    if (e && e.retryable){   // one retry, reads only, after a short randomized wait
+      await new Promise(r => setTimeout(r, Math.min(e.retryAfterMs || (1200 + Math.random() * 1500), 8000)));
+      return await fetchCandles(mcp, id, count, fresh);
+    }
+    throw e;
+  }
+}
+async function refreshLive(fresh){
+  if (liveBusy || !D || !BAKED) return; liveBusy = true;
+  try {
+    const mcp = await getMcp();
+    if (!mcp){ LIVE.state = 'off'; LIVE.note = 'weekly data · live prices work when the page is opened in Claude with eToro connected'; LIVE.action = null; return; }
+    LIVE.state = 'loading'; LIVE.action = null; renderAsof();
+    const anchorT = Math.min(...Object.values(BAKED).map(b => parseD(b.d[b.d.length - 2])));
+    const count = Math.max(20, Math.min(1000, Math.ceil((Date.now() - anchorT) / DAY) + 12));
+    // The first call may show claude.ai's one-time "allow eToro for this page" prompt; ask once, then fetch the rest together.
+    const results = [];
+    const first = await Promise.allSettled([fetchOnce(mcp, LIVE_SRC[0][1], count, fresh)]);
+    results.push(first[0]);
+    const firstCode = first[0].status === 'rejected' && first[0].reason && first[0].reason.code;
+    if (['needs_reauth', 'server_not_connected', 'server_not_found', 'not_in_manifest', 'blocked_by_policy', 'not_granted', 'capability_disabled', 'capability_removed', 'selection_required', 'approval_required'].includes(firstCode)){
+      Object.assign(LIVE, {state: 'error', action: null}, liveErrorCopy(first[0].reason)); return;
+    }
+    results.push(...await Promise.allSettled(LIVE_SRC.slice(1).map(([, id]) => fetchOnce(mcp, id, count, fresh))));
+    let ok = 0; const missed = [], errs = [];
+    results.forEach((r, i) => {
+      const [k, , name] = LIVE_SRC[i];
+      if (r.status === 'fulfilled' && mergeLive(k, r.value)) ok++;
+      else { missed.push(name); if (r.status === 'rejected') errs.push(r.reason); }
+    });
+    if (ok){
+      LIVE.state = 'live'; LIVE.at = Date.now(); LIVE.action = null;
+      LIVE.note = missed.length? `${missed.join(', ')} not updated` : '';
+      cache.clear(); render();
+    } else {
+      Object.assign(LIVE, {state: 'error', action: null}, errs.length? liveErrorCopy(errs[0]) : {note: "eToro's prices couldn't be matched to the history · showing weekly data"});
+    }
+  } catch(e){
+    Object.assign(LIVE, {state: 'error', action: null}, liveErrorCopy(e));
+  } finally { liveBusy = false; renderAsof(); }
+}
+function startLive(){ snapshotBaked(); renderAsof(); }
+
+function init(data){
+  D=data; prep(); if (!D.series[S.idx]) S.idx='spx'; if (S.view>=VIEWS.length) S.view=0;
+  chart=echarts.init($('#chart'), null, {renderer:'canvas'}); chart.on('datazoom', onZoom); chart.getZr().on('click', onClick);
+  wire(); render(); startLive();
+}
+function fail(msg){
+  $('#asof').textContent='Data could not be loaded';
+  const card=$('#chartcard'); if (!card) return;
+  card.outerHTML=`<div class="err" id="chartcard"><b>The chart couldn't load.</b><p style="margin:0">${esc(msg)}. Check your connection and try again.</p><button class="btn" id="retry">Try again</button></div>`;
+  const r=$('#retry'); if (r) r.onclick=()=>location.reload();
+}
+function inlineData(){ try { const el=document.getElementById('itl-data'); const txt=el && el.textContent.trim(); if (txt && txt.length>2) return JSON.parse(txt); } catch(e){} return null; }
+function loadData(){
+  const d=inlineData(); if (d) return Promise.resolve(d);
+  return Promise.race([ fetch('data.json').then(r=>{ if(!r.ok) throw new Error('The data file returned '+r.status); return r.json(); }),
+    new Promise((_,rej)=>setTimeout(()=>rej(new Error('The data file took too long to load')), 20000)) ]);
+}
+function waitFor(test, ms){ return new Promise(res=>{ const t0=Date.now(); (function poll(){ if (test()) return res(true); if (Date.now()-t0>ms) return res(false); setTimeout(poll,100); })(); }); }
+function addScript(src){ const s=document.createElement('script'); s.src=src; s.async=true; document.head.appendChild(s); }
+async function loadCharts(){
+  if (await waitFor(()=>window.echarts, 8000)) return;
+  addScript('https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js');
+  if (await waitFor(()=>window.echarts, 10000)) return;
+  addScript('https://unpkg.com/echarts@5.6.0/dist/echarts.min.js');
+  if (await waitFor(()=>window.echarts, 10000)) return;
+  throw new Error('The charting library could not be loaded');
+}
+Promise.all([loadCharts(), loadData()]).then(([,d])=>{ const l=$('#loading'); if (l) l.remove(); init(d); }).catch(e=>fail(e.message||String(e)));
+})();
+</script>

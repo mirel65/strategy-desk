@@ -228,6 +228,14 @@
     return { S, meta };
   }
 
-  const api = { run, report, decode, iso, nextSession, addSessions, ymd };
+  // Series for the charts: QQQ with its sell line and state, and both index lines from where they start.
+  function series(E) {
+    const q = E.q, st = E.days.map(x => (x.mix.TQQQ + x.mix.QQQ === 0 ? 1 : 0));
+    const sell = Array.from(E.be.high, h => 0.8 * h);
+    const pick = (s, h) => { const d = [], c = [], l = [], dn = []; for (let i = h.valid; i < s.d.length; i++) { d.push(s.d[i]); c.push(s.c[i]); l.push(h.line[i]); dn.push(h.down[i]); } return { d, c, l, dn }; };
+    return { qqq: { d: q.d, c: q.c, sell, out: st, from: 199 }, spx: pick(E.spx, E.steady), ixic: pick(E.ixic, E.brake) };
+  }
+
+  const api = { run, report, series, decode, iso, nextSession, addSessions, ymd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SDEngine = api;
 })(typeof self !== 'undefined' ? self : this);

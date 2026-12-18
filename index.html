@@ -45,6 +45,7 @@ header b{font-size:17px}
   <header>
     <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111418"/><path d="M10 54 L56 31" stroke="#8c96a4" stroke-width="3" stroke-dasharray="7 6"/><path d="M11 41 L21 32 L28 37 L38 22 L44 26 L52 16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="52" cy="16" r="5.5" fill="#f08c28"/></svg>
     <b>Strategy Desk</b>
+    <a href="lab/" style="font-size:14.5px;font-weight:600;color:var(--blue);text-decoration:none;padding:6px 10px;border:2px solid var(--line);border-radius:999px">Trend Lab</a>
     <span id="asof">Loading prices…</span>
   </header>
 </div>
@@ -143,6 +144,30 @@ dd small{color:var(--muted);font-size:13px;margin-left:4px}
   <div class="wrap">
     <h2>How close each signal is to switching</h2>
     <div class="sigs" id="sigs"></div>
+  </div>
+</section>
+
+<style>
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.ch{border:1px solid var(--line);border-radius:13px;padding:12px 12px 8px}
+.ch h3{font-size:16.5px;margin:0 0 2px}
+.ch .cap{font-size:14px;color:var(--ink2);margin:0 0 6px}
+.ch svg{width:100%;height:230px;display:block}
+.rng{display:inline-flex;gap:2px;border:2px solid var(--line);border-radius:999px;padding:2px;margin:2px 0 6px}
+.rng button{border:0;background:none;min-height:36px;min-width:44px;padding:4px 10px;border-radius:999px;font-weight:600;font-size:14px;color:var(--ink2);cursor:pointer}
+.rng button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lab{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding:14px 16px;border-radius:13px;background:var(--soft)}
+.lab a{font-weight:700;color:var(--blue)}
+</style>
+<section class="sec" aria-label="Charts">
+  <div class="wrap">
+    <h2>The signals on a chart</h2>
+    <div class="charts">
+      <div class="ch"><h3>QQQ and the Bear Exit sell line</h3><p class="cap" id="capQ"></p><div class="rng" data-c="q"></div><svg id="chQ" role="img" aria-label="QQQ closing price with the Bear Exit sell line"></svg></div>
+      <div class="ch"><h3>S&amp;P 500 and its 50-year trend line</h3><p class="cap" id="capS"></p><div class="rng" data-c="s"></div><svg id="chS" role="img" aria-label="S&amp;P 500 with its 50-year trend line"></svg></div>
+      <div class="ch"><h3>Nasdaq Composite and its trend line since 1971</h3><p class="cap" id="capB"></p><div class="rng" data-c="b"></div><svg id="chB" role="img" aria-label="Nasdaq Composite with its trend line since 1971"></svg></div>
+    </div>
+    <div class="lab"><span>The full <b>Trend Lab</b>: the S&amp;P 500, Nasdaq and Nasdaq-100 against their long-term trend lines, after inflation, with recessions.</span><a href="lab/">Open the Trend Lab →</a></div>
   </div>
 </section>
 
@@ -384,7 +409,77 @@ function drawChart(){
   svg.innerHTML = grid + `<path d="${d}" fill="color-mix(in srgb, var(--tqqq) 28%, transparent)" stroke="var(--qqq)" stroke-width="1.2"/>` + ticks;
 }
 
-function renderAll(){ renderTop(); renderBand(); renderSigs(); renderAcct(); renderHist(); drawChart(); }
+// ---------- signal charts (log scale SVG) ----------
+let C = null;
+const RANGES = [['1Y',1],['5Y',5],['20Y',20],['All',0]];
+const DEF = {q:'1Y', s:'20Y', b:'20Y'};
+const range = {...DEF};
+function niceTicks(lo, hi){
+  const out = []; const steps = [1, 2, 5];
+  for (let e = Math.floor(Math.log10(lo)) - 1; e <= Math.ceil(Math.log10(hi)); e++) for (const m of steps) { const v = m * 10 ** e; if (v >= lo && v <= hi) out.push(v); }
+  if (out.length >= 3) return out.length > 6 ? out.filter(v => /^[15]/.test(String(v))) : out;
+  const raw = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 5, 10].map(m => m * mag).find(m => m >= raw);
+  const lin = []; for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) lin.push(+v.toPrecision(6));
+  return lin;
+}
+function plot(svg, d, lines, shade, shadeCol){
+  const W = svg.clientWidth || 340, H = 230, L = 42, Rp = 54, T = 10, B = 22, w = W - L - Rp, h = H - T - B, n = d.length;
+  if (n < 2) return;
+  let lo = Infinity, hi = 0;
+  for (const ln of lines) for (const v of ln.v) if (v > 0) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  lo *= 0.97; hi *= 1.03;
+  const ly = Math.log(lo), hy = Math.log(hi);
+  const x = i => L + i / (n - 1) * w, y = v => T + h - (Math.log(v) - ly) / (hy - ly) * h;
+  const step = Math.max(1, Math.floor(n / 700));
+  let out = '';
+  if (shade) { let st = -1; for (let i = 0; i <= n; i++) { const on = i < n && shade[i]; if (on && st < 0) st = i; if (!on && st >= 0) { out += `<rect x="${x(st)}" y="${T}" width="${Math.max(1, x(i - 1) - x(st))}" height="${h}" fill="${shadeCol}"/>`; st = -1; } } }
+  for (const v of niceTicks(lo, hi)) out += `<line x1="${L}" x2="${L + w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${v >= 1000 ? (v/1000) + 'k' : v}</text>`;
+  const y0 = +SDEngine.iso(d[0]).slice(0, 4), y1 = +SDEngine.iso(d[n - 1]).slice(0, 4), span = y1 - y0;
+  if (span <= 2) { // short range: quarter months
+    let lastM = ''; const MN = ['Jan','Apr','Jul','Oct'];
+    for (let i = 0; i < n; i++) { const s = SDEngine.iso(d[i]), m = +s.slice(5, 7); const key = s.slice(0, 7);
+      if (key !== lastM) { lastM = key; if ((m - 1) % 3 === 0 && x(i) > L + 14 && x(i) < L + w - 10) out += `<text x="${x(i)}" y="${H - 5}" text-anchor="middle" font-size="11" fill="var(--muted)">${m === 1 ? s.slice(0, 4) : MN[(m - 1) / 3]}</text>`; } }
+  } else {
+    const every = span > 40 ? 20 : span > 15 ? 5 : span > 6 ? 2 : 1; let last = '';
+    for (let i = 0; i < n; i++) { const yy = SDEngine.iso(d[i]).slice(0, 4); if (yy !== last) { last = yy; if ((+yy) % every === 0 && x(i) > L + 14 && x(i) < L + w - 14) out += `<text x="${x(i)}" y="${H - 5}" text-anchor="middle" font-size="11" fill="var(--muted)">${yy}</text>`; } }
+  }
+  for (const ln of lines) {
+    let p = '';
+    for (let i = 0; i < n; i += step) if (ln.v[i] > 0) p += (p ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(ln.v[i]).toFixed(1);
+    if (ln.v[n - 1] > 0) p += 'L' + x(n - 1).toFixed(1) + ',' + y(ln.v[n - 1]).toFixed(1);
+    out += `<path d="${p}" fill="none" stroke="${ln.col}" stroke-width="${ln.w || 1.6}"${ln.dash ? ` stroke-dasharray="${ln.dash}"` : ''}/>`;
+  }
+  // labels at the right end, kept apart
+  const labs = lines.filter(l => l.lab).map(l => ({ t: l.lab, c: l.col, y: y(l.v[n - 1]) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 13) labs[i].y = labs[i - 1].y + 13;
+  const over = labs.length ? labs[labs.length - 1].y - (T + h) : 0; if (over > 0) labs.forEach(lb => lb.y -= over);
+  for (const lb of labs) out += `<text x="${L + w + 5}" y="${lb.y + 4}" text-anchor="start" font-size="11.5" font-weight="600" fill="${lb.c}">${lb.t}</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = out;
+}
+function cut(dd, yrs){ if (!yrs) return 0; const end = dd[dd.length - 1] - yrs * 365.25; let i = 0; while (i < dd.length && dd[i] < end) i++; return i; }
+function drawSignals(){
+  if (!C) return;
+  { const s = C.qqq, i0 = Math.max(s.from, cut(s.d, RANGES.find(r => r[0] === range.q)[1]));
+    plot($('#chQ'), s.d.slice(i0), [{v: s.sell.slice(i0), col: 'var(--red)', dash: '5 4', w: 1.4, lab: 'Sell line'}, {v: s.c.slice(i0), col: 'var(--ink)', lab: 'QQQ'}], s.out.slice(i0), 'color-mix(in srgb, var(--red) 12%, transparent)'); }
+  { const s = C.spx, i0 = cut(s.d, RANGES.find(r => r[0] === range.s)[1]);
+    plot($('#chS'), s.d.slice(i0), [{v: s.l.slice(i0).map(v => v * 1.2), col: 'var(--blue)', dash: '4 4', w: 1.2, lab: '+20%'}, {v: s.l.slice(i0), col: 'var(--blue)', w: 1.4, lab: 'Line'}, {v: s.c.slice(i0), col: 'var(--ink)', lab: 'S&P'}], s.dn.slice(i0), 'color-mix(in srgb, var(--blue) 12%, transparent)'); }
+  { const s = C.ixic, i0 = cut(s.d, RANGES.find(r => r[0] === range.b)[1]);
+    plot($('#chB'), s.d.slice(i0), [{v: s.l.slice(i0).map(v => v * 1.85), col: 'var(--amber)', dash: '4 4', w: 1.2, lab: '+85%'}, {v: s.l.slice(i0).map(v => v * 1.75), col: 'var(--amber)', dash: '2 3', w: 1, lab: ''}, {v: s.l.slice(i0), col: 'var(--amber)', w: 1.4, lab: 'Line'}, {v: s.c.slice(i0), col: 'var(--ink)', lab: 'Nasdaq'}], s.dn.slice(i0), 'color-mix(in srgb, var(--amber) 14%, transparent)'); }
+  const b = R.bear, st = R.steady, k = R.brake;
+  $('#capQ').innerHTML = `QQQ ${N(b.qqq)}, sell line ${N(b.sellLine)} (${P(b.toSell)}). Red bands: the rule was out of the market.`;
+  $('#capS').innerHTML = `S&amp;P ${P(st.dev)} vs the line. Blue bands: the Steady half at 2× (above +20%, back below the line).`;
+  $('#capB').innerHTML = `Composite ${P(k.dev)} vs the line. Amber bands: the Brake half out (above +85%, back below +75%).`;
+}
+function buildRanges(){
+  document.querySelectorAll('.rng').forEach(el => {
+    const c = el.dataset.c;
+    el.innerHTML = RANGES.map(([t]) => `<button type="button" data-t="${t}" aria-pressed="${t === range[c]}">${t}</button>`).join('');
+    el.addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (!t) return; range[c] = t; el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.t === t))); drawSignals(); });
+  });
+}
+
+function renderAll(){ renderTop(); renderBand(); renderSigs(); drawSignals(); renderAcct(); renderHist(); drawChart(); }
 
 async function load(){
   const r = await fetch('data/prices.json', {cache:'no-cache'});
@@ -399,7 +494,8 @@ async function load(){
   } else text = await r.text();
   const {S, meta} = SDEngine.decode(JSON.parse(text));
   META = meta;
-  R = SDEngine.report(SDEngine.run(S));
+  const E = SDEngine.run(S);
+  R = SDEngine.report(E); C = SDEngine.series(E);
   renderAll();
 }
 
@@ -407,7 +503,8 @@ $('#monthAmt').value = store.get('monthly') || '';
 $('#monthAmt').addEventListener('input', () => { store.set('monthly', $('#monthAmt').value); if (R) split(); });
 $('#acctBody').addEventListener('input', () => { const h = {}; FUNDS.forEach(f => h[f] = $('#h-' + f).value); store.set('holdings', h); if (R) renderAcct(); });
 $('#more').addEventListener('click', () => { all = !all; renderHist(); });
-const ro = new ResizeObserver(() => { if (R) drawChart(); }); ro.observe($('#chart'));
+buildRanges();
+const ro = new ResizeObserver(() => { if (R) { drawChart(); drawSignals(); } }); ro.observe($('#chart')); ro.observe($('#chQ'));
 load().catch(e => { $('#asof').textContent = 'Prices could not load'; $('#hold').textContent = 'Try again in a moment'; console.error(e); });
 }
 </script>
